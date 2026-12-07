@@ -317,6 +317,9 @@ body.is-locked .top,body.is-locked main,body.is-locked .fab-wrap{visibility:hidd
 .of-src b{display:block;font-size:14px}.of-src small{color:var(--ink-3);font-size:12px}
 .of-sel{display:flex;flex-direction:column;gap:6px}.of-sel select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px;font-size:13px;width:100%}
 @media(max-width:480px){.of-row{grid-template-columns:1fr}}
+.pk{display:flex;width:100%;justify-content:space-between;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);background:none;padding:10px;text-align:left;cursor:pointer;color:var(--ink)}
+.pk:last-child{border-bottom:0}.pk:hover{background:var(--surface-2)}.pk.on{background:var(--brand-soft)}
+.pk-d{min-width:0}.pk-d b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk-d small{color:var(--ink-3);font-size:12px}
 .of-adv{margin:6px 0 10px;font-size:14px}.of-adv summary{cursor:pointer;color:var(--ink-3);padding:6px 0}
 .of-ta{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 11px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
 .summary b.neg{color:var(--out)}
@@ -1002,18 +1005,24 @@ function fxPhrases(f){
 function fxStatus(m){
   const items=fxList().map(f=>({f,exp:round2(fxAmount(f,m))})).filter(x=>x.exp>0);
   const txs=S.tx.filter(t=>t.date.startsWith(m));
+  const byId=new Map(S.tx.map(t=>[t.id,t]));
   const used=new Set(),res={};
-  for(const x of items){const st=x.f.paid&&x.f.paid[m];if(st==='manual')res[x.f.id]={state:'paga',manual:true};else if(st==='skip')res[x.f.id]={state:'skip'}}
+  for(const x of items){const st=x.f.paid&&x.f.paid[m];
+    if(st==='manual')res[x.f.id]={state:'paga',manual:true};
+    else if(st==='skip')res[x.f.id]={state:'skip'};
+    else if(st&&typeof st==='object'&&st.tx){const t=byId.get(st.tx);if(t){used.add(t.id);res[x.f.id]={state:'paga',tx:t,linked:true}}}
+  }
   for(const x of items.filter(x=>!res[x.f.id]).sort((a,b)=>b.exp-a.exp)){
-    const sign=x.f.kind==='entrada'?1:-1,ph=fxPhrases(x.f);
+    const sign=x.f.kind==='entrada'?1:-1,ph=fxPhrases(x.f),learn=(x.f.learn||[]).map(k=>' '+k+' '),rej=new Set(x.f.reject||[]);
     const diff=t=>Math.abs(Math.abs(t.amt)-x.exp);
     let best=null,score=0;
     for(const t of txs){
-      if(used.has(t.id)||Math.sign(t.amt)!==sign)continue;
+      if(used.has(t.id)||rej.has(t.id)||Math.sign(t.amt)!==sign||CAT[t.cat]?.kind==='neutro')continue;
       const n=' '+norm(t.desc).replace(/[^a-z0-9& ]+/g,' ').replace(/\s+/g,' ')+' ';
-      const kw=ph.some(p=>n.includes(p));
+      const mk=' '+merchantKey(t.desc)+' ';
       let s=0;
-      if(kw&&diff(t)<=Math.max(2,x.exp*(x.f.match?.4:.25)))s=3;
+      if(learn.some(k=>k===mk)&&diff(t)<=Math.max(5,x.exp*.7))s=4;
+      else if(ph.some(p=>n.includes(p))&&diff(t)<=Math.max(2,x.exp*(x.f.match?.5:.3)))s=3;
       else if(x.f.cat&&t.cat===x.f.cat&&diff(t)<=Math.max(1,x.exp*.08))s=2;
       if(s>score||(s&&s===score&&diff(t)<diff(best))){best=t;score=s}
     }
@@ -1026,6 +1035,49 @@ function fxStatus(m){
     res[x.f.id]={state,due};
   }
   return {items,res};
+}
+function fxReconcile(){
+  const cur=monthOf(todayISO());let ch=false;
+  for(const m of [addMonths(cur,-2),addMonths(cur,-1),cur]){
+    const {items,res}=fxStatus(m);
+    for(const x of items){
+      const r=res[x.f.id];if(!r||r.state!=='paga'||!r.tx)continue;const f=x.f;
+      const k=merchantKey(r.tx.desc);
+      if(k&&k.length>2){f.learn=f.learn||[];if(!f.learn.includes(k)){f.learn=[k,...f.learn].slice(0,6);ch=true}}
+      const act=round2(Math.abs(r.tx.amt));if(Math.abs(act-x.exp)<0.01)continue;
+      f.adj=f.adj||{};if(f.adj[m]==null)f.adj[m]=x.exp;
+      f.amounts=f.amounts||{};
+      for(const [mm,v] of Object.entries(f.amounts)){if(mm>m&&Math.abs(v-x.exp)<0.01)f.amounts[mm]=act}
+      f.amounts[m]=act;
+      if(m>=(f.lastAdj||'')){f.amount=act;f.lastAdj=m}
+      ch=true;
+    }
+  }
+  return ch;
+}
+function openFxPick(f,m){
+  const sign=f.kind==='entrada'?1:-1,exp=fxAmount(f,m);
+  const {res}=fxStatus(m);const curTx=res[f.id]&&res[f.id].tx;
+  const accN=id=>(S.accounts.find(a=>a.id===id)||{}).name||'';
+  const list=S.tx.filter(t=>t.date.startsWith(m)&&Math.sign(t.amt)===sign&&CAT[t.cat]?.kind!=='neutro')
+    .sort((a,b)=>Math.abs(Math.abs(a.amt)-exp)-Math.abs(Math.abs(b.amt)-exp)).slice(0,40);
+  openDlg(`<h2>${f.kind==='entrada'?'Qual recebimento':'Qual pagamento'} é ${esc(f.name)}?</h2>
+    <p class="muted" style="margin-top:0">Lançamentos de ${monthLabel(m).toLowerCase()} vindos dos bancos, do mais parecido com ${money(exp)} para o menos parecido. O Âncora aprende a sua escolha e reconhece sozinho nos próximos meses.</p>
+    ${list.length?`<div class="review">${list.map(t=>`<button class="pk${curTx&&curTx.id===t.id?' on':''}" data-pick="${t.id}"><span class="pk-d"><b>${esc(cleanName(t.desc))}</b><small>${fmtDate(t.date).slice(0,5)} · ${esc(accN(t.acc))}</small></span><b class="num">${money(Math.abs(t.amt))}</b></button>`).join('')}</div>`:'<p class="muted">Nenhum lançamento neste mês ainda. Puxe a tela para baixo para buscar os lançamentos dos bancos.</p>'}
+    <div class="dlg-act"><button class="btn" id="pkNone">${curTx?'Não é nenhum destes':'Cancelar'}</button></div>`,()=>{
+    $('#pkNone').onclick=()=>{
+      if(curTx){f.reject=[...new Set([...(f.reject||[]),curTx.id])];const k=merchantKey(curTx.desc);if(f.learn)f.learn=f.learn.filter(x=>x!==k);if(f.paid&&typeof f.paid[m]==='object')delete f.paid[m];persist();render()}
+      closeDlg();
+    };
+    dlg.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+      const t=S.tx.find(x=>x.id===b.dataset.pick);if(!t)return;
+      (f.paid||(f.paid={}))[m]={tx:t.id};
+      f.reject=(f.reject||[]).filter(x=>x!==t.id);
+      if(curTx&&curTx.id!==t.id){const k=merchantKey(curTx.desc);if(f.learn)f.learn=f.learn.filter(x=>x!==k)}
+      fxReconcile();persist();closeDlg();render();
+      toast(`${f.name}: ${f.kind==='entrada'?'recebimento':'pagamento'} de ${money(Math.abs(t.amt))} vinculado`);
+    });
+  });
 }
 function fxStateLabel(f,r){
   const ent=f.kind==='entrada';
@@ -1047,10 +1099,12 @@ function fxRow(x,r){
   const f=x.f,[cls,lab]=fxStateLabel(f,r);
   const det=[];
   if(f.day)det.push(`dia ${f.day}`);
-  if(r.tx)det.push(`${f.kind==='entrada'?'recebida':'paga'} em ${fmtDate(r.tx.date).slice(0,5)}: ${esc(cleanName(r.tx.desc))} ${money(Math.abs(r.tx.amt))}`);
+  if(r.tx)det.push(`${f.kind==='entrada'?'recebida':'paga'} em ${fmtDate(r.tx.date).slice(0,5)}: ${esc(cleanName(r.tx.desc))}${r.tx.src==='bank'?' (banco)':''}`);
+  const m0=view.month;if(f.adj&&f.adj[m0]!=null)det.push(`valor ajustado pelo banco · previsto ${money(f.adj[m0])}`);
   else if(r.manual)det.push('marcada à mão');
   if(CAT[f.cat])det.push(esc(CAT[f.cat].name));
-  const acts=r.state==='paga'&&!r.manual?'':(r.manual||r.state==='skip')?`<button class="btn small" data-fxundo="${f.id}">Desfazer</button>`:`<button class="btn small" data-fxpay="${f.id}">${f.kind==='entrada'?'Marcar como recebida':'Marcar como paga'}</button><button class="btn small" data-fxskip="${f.id}">Não se aplica</button>`;
+  const pickL=f.kind==='entrada'?'recebimento':'pagamento';
+  const acts=r.state==='paga'&&r.tx?`<button class="btn small" data-fxpick="${f.id}">Trocar ${pickL}</button>`:(r.manual||r.state==='skip')?`<button class="btn small" data-fxundo="${f.id}">Desfazer</button>`:`<button class="btn small primary" data-fxpick="${f.id}">Escolher ${pickL}</button><button class="btn small" data-fxpay="${f.id}">${f.kind==='entrada'?'Marcar como recebida':'Marcar como paga'}</button><button class="btn small" data-fxskip="${f.id}">Não se aplica</button>`;
   return `<div class="fx"><span class="fx-st ${cls}">${cls==='ok'?'✓ ':''}${lab}</span>
     <div class="fx-main"><b>${esc(f.name)}</b><small>${det.join(' · ')}</small></div>
     <b class="num fx-v">${money(x.exp)}</b>
@@ -1077,13 +1131,14 @@ function fixasHTML(){
   ${out.length?`<section class="panel" style="margin-top:14px"><h3>Saídas</h3>${[...out].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
   ${inn.length?`<section class="panel" style="margin-top:14px"><h3>Entradas</h3>${[...inn].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
   ${off.length?`<section class="panel" style="margin-top:14px"><h3>Fora deste mês</h3><div class="list">${off.map(f=>`<div class="li"><div class="l"><span>${esc(f.name)}</span><span class="muted">${fxRangeLabel(f)||'sem valor neste mês'}</span></div><button class="btn small" data-fxedit="${f.id}">Editar</button></div>`).join('')}</div></section>`:''}
-  <p class="muted" style="font-size:13px;margin-top:12px">Pagamentos são reconhecidos pelo nome e pelo valor nos lançamentos registrados. Se o extrato mostra outro nome (por exemplo, ENEL para a conta de luz), informe em Editar, no campo “Como aparece no extrato”.</p>`;
+  <p class="muted" style="font-size:13px;margin-top:12px">Os pagamentos são buscados nos lançamentos dos bancos conectados. Se algum não for reconhecido, toque em <b>Escolher pagamento</b>: o Âncora aprende e reconhece sozinho nos próximos meses. Quando o valor pago for diferente do previsto, a conta fixa passa a usar o valor real.</p>`;
 }
 function bindFixas(){
   $('#fxNew').onclick=()=>openFxDialog();
   const m=view.month,get=id=>fxList().find(f=>f.id===id);
   document.querySelectorAll('[data-fxedit]').forEach(b=>b.onclick=()=>openFxDialog(get(b.dataset.fxedit)));
   document.querySelectorAll('[data-fxpay]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxpay);(f.paid||(f.paid={}))[m]='manual';persist();render();toast(`${f.name}: marcada como ${f.kind==='entrada'?'recebida':'paga'}`)});
+  document.querySelectorAll('[data-fxpick]').forEach(b=>b.onclick=()=>openFxPick(get(b.dataset.fxpick),m));
   document.querySelectorAll('[data-fxskip]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxskip);(f.paid||(f.paid={}))[m]='skip';persist();render()});
   document.querySelectorAll('[data-fxundo]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxundo);if(f.paid)delete f.paid[m];persist();render()});
 }
@@ -1998,6 +2053,34 @@ function ofDedupe(res){
   for(const a of S.accounts){if(!a.pluggyId)continue;const p=(res.accounts||[]).find(x=>x.id===a.pluggyId);if(p){const k=key(p);if(a.ofKey!==k){a.ofKey=k;changed=true}}}
   return changed;
 }
+function ofImportTx(res){
+  const list=res.transactions||[];if(!list.length)return 0;
+  const accOf=new Map(S.accounts.filter(a=>a.pluggyId).map(a=>[a.pluggyId,a]));
+  const byPid=new Map(S.tx.filter(t=>t.pid).map(t=>[t.pid,t]));
+  const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+  let added=0;
+  for(const p of list){
+    const a=accOf.get(p.accountId);if(!a||!/^\d{4}-\d{2}-\d{2}$/.test(p.date||''))continue;
+    const raw=Number(p.amount),v=Math.abs(raw);if(!isFinite(v)||!v)continue;
+    const sign=p.type==='DEBIT'?-1:p.type==='CREDIT'?1:(raw<0?-1:1);
+    const amt=round2(sign*v);
+    const desc=String(p.description||p.merchant||'Lançamento').replace(/\s+/g,' ').trim();
+    const catOf=()=>(a.type==='cartao'&&amt>0&&/pagamento|pagto|pgto/.test(norm(desc)))?'fatura':categorize(desc+(p.merchant&&!norm(desc).includes(norm(p.merchant))?' '+p.merchant:''),amt);
+    const ex=byPid.get(p.id);
+    if(ex){if(ex.amt!==amt||ex.date!==p.date||ex.desc!==desc){ex.amt=amt;ex.date=p.date;if(!ex.man){ex.desc=desc;ex.cat=catOf()}}continue}
+    const old=S.tx.find(t=>!t.pid&&Math.abs(t.amt-amt)<0.005&&dd(t.date,p.date)<=3&&(t.acc===a.id||(a.bank&&(S.accounts.find(x=>x.id===t.acc)||{}).bank===a.bank)));
+    let cat=null,man=false;
+    if(old){if(old.man){cat=old.cat;man=true}S.tx=S.tx.filter(t=>t!==old);for(const f of fxList())for(const [mm,st] of Object.entries(f.paid||{}))if(st&&st.tx===old.id)st.tx='__pid:'+p.id}
+    const nt={id:uid(),pid:p.id,src:'bank',acc:a.id,date:p.date,amt,desc,cat:cat||catOf(),...(man?{man:true}:{})};
+    S.tx.push(nt);byPid.set(p.id,nt);added++;
+  }
+  for(const f of fxList())for(const st of Object.values(f.paid||{}))if(st&&typeof st.tx==='string'&&st.tx.startsWith('__pid:')){const t=byPid.get(st.tx.slice(6));if(t)st.tx=t.id}
+  return added;
+}
+function ofTxFrom(){
+  if(!S.of.txSync)return addMonths(monthOf(todayISO()),-2)+'-01';
+  const d=new Date(S.of.txSync+'T12:00:00');d.setDate(d.getDate()-10);return localISO(d);
+}
 function ofApply(res){
   const now=new Date().toISOString();let n=0;
   for(const p of res.accounts||[]){
@@ -2013,9 +2096,11 @@ async function syncBalances({manual=false,refresh=false}={}){
   if(!ofOn()||ofBusy)return;ofBusy=true;
   const btn=$('#ofSync');if(btn){btn.disabled=true;btn.textContent='Atualizando…'}
   try{
-    const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh});ofLast=res;
+    const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh,txFrom:ofTxFrom()});ofLast=res;
     ofDedupe(res);
     const n=ofApply(res);
+    const nt=ofImportTx(res);if(res.transactions)S.of.txSync=todayISO();
+    fxReconcile();
     S.of.lastSync=new Date().toISOString();
     S.of.status=(res.items||[]).map(i=>({id:i.id,status:i.status,at:i.lastUpdatedAt,name:i.connector&&i.connector.name,error:i.error}));
     persist();if(!locked)render();
@@ -2063,7 +2148,7 @@ function openOfMapDialog(res,list){return new Promise(resolve=>{
         } else a=S.accounts.find(y=>y.id===x.sel);
         a.pluggyId=x.p.id;if(!a.bank&&x.bk)a.bank=x.bk;
       }
-      S.of.mapAsked=true;const n=ofApply(res);persist();render();resolve(true);closeDlg();
+      S.of.mapAsked=true;const n=ofApply(res);S.of.txSync=null;persist();render();resolve(true);closeDlg();setTimeout(()=>syncBalances({}),400);
       toast(n?`${n} conta${n>1?'s':''} ligada${n>1?'s':''}: saldo atualizado pelo banco`:'Preferências salvas');
     };
   },()=>resolve(false));

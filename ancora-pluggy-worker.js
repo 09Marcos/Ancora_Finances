@@ -2,7 +2,7 @@
 // Guarda o Client ID e o Client Secret da Pluggy longe do código público do app
 // e só responde para a sua conta do Âncora (login do Firebase com o e-mail permitido).
 //
-// Rotas: /status, /balances (saldos), /connect-token (abre o Pluggy Connect dentro do app).
+// Rotas: /status, /balances (saldos e, com txFrom, lançamentos), /connect-token (abre o Pluggy Connect dentro do app).
 //
 // Variáveis no Cloudflare (Settings → Variables and Secrets):
 //   PLUGGY_CLIENT_ID      (Secret)  Client ID da aplicação no dashboard.pluggy.ai
@@ -70,7 +70,8 @@ export default {
         }
         if (!ids.length) return json({ error: 'no_items', message: 'Nenhuma conexão da Pluggy informada.' }, 400);
 
-        const items = [], accounts = [], errors = [];
+        const txFrom = typeof body.txFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.txFrom) ? body.txFrom : null;
+        const items = [], accounts = [], errors = [], transactions = [];
         for (const id of ids) {
           try {
             if (body.refresh) await pluggy(env, 'PATCH', '/items/' + id, {}).catch(() => null);
@@ -97,7 +98,28 @@ export default {
             }
           } catch (e) { errors.push({ itemId: id, message: String(e.message || e) }); }
         }
-        return json({ items, accounts, errors, at: new Date().toISOString() });
+        if (txFrom) {
+          const want = new Set(Array.isArray(body.txAccounts) ? body.txAccounts : accounts.map(a => a.id));
+          for (const a of accounts) {
+            if (!want.has(a.id)) continue;
+            try {
+              for (let page = 1; page <= 4; page++) {
+                const r = await pluggy(env, 'GET', '/transactions?accountId=' + encodeURIComponent(a.id) + '&from=' + txFrom + '&pageSize=500&page=' + page);
+                for (const t of (r.results || [])) {
+                  transactions.push({
+                    id: t.id, accountId: a.id, date: String(t.date || '').slice(0, 10),
+                    description: t.description || t.descriptionRaw || '',
+                    merchant: (t.merchant && (t.merchant.name || t.merchant.businessName)) || '',
+                    amount: typeof t.amount === 'number' ? t.amount : Number(t.amount),
+                    type: t.type || '', status: t.status || '', category: t.category || ''
+                  });
+                }
+                if (!r.totalPages || page >= r.totalPages) break;
+              }
+            } catch (e) { errors.push({ itemId: a.itemId, message: 'Lançamentos: ' + String(e.message || e) }); }
+          }
+        }
+        return json({ items, accounts, errors, transactions, at: new Date().toISOString() });
       }
       return json({ error: 'not_found' }, 404);
     } catch (e) {
