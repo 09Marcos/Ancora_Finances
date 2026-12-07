@@ -351,7 +351,6 @@ body.is-locked .top,body.is-locked main,body.is-locked .fab-wrap{visibility:hidd
     <div class="logo" aria-label="Âncora Finances"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.6" r="2" stroke="#E3A857"/><path d="M12 6.8V21M8 10h8M4.8 14.2A7.2 7.2 0 0 0 19.2 14.2M3.6 16.4l1.2-2.6 2.6 1M20.4 16.4l-1.2-2.6-2.6 1" stroke="#F2EEE4"/></svg></span><span>Âncora <span class="logo-sub">Finances</span></span></div>
     <div class="month" id="month"></div>
     <button class="btn" id="btnInstall" hidden>Instalar app</button>
-    <button class="btn primary desk-only" id="btnImport">Importar extrato</button>
     <div class="status" id="status" aria-live="polite"></div>
     <nav class="tabs" id="tabs" aria-label="Seções"></nav>
   </div>
@@ -621,7 +620,7 @@ function renderTop(){
   $('#month').innerHTML=`<button id="mPrev" aria-label="Mês anterior">‹</button><span>${monthLabel(view.month)}</span><button id="mNext" aria-label="Próximo mês" ${view.month>=maxM?'disabled':''}>›</button>`;
   $('#mPrev').onclick=()=>{view.month=addMonths(view.month,-1);render()};
   $('#mNext').onclick=()=>{view.month=addMonths(view.month,1);render()};
-  const tabs=[['resumo','Resumo'],['tx','Transações'],['fixas','Contas fixas'],['orc','Orçamento'],['contas','Bancos e importação']];
+  const tabs=[['resumo','Resumo'],['tx','Transações'],['fixas','Contas fixas'],['orc','Orçamento'],['contas','Bancos']];
   $('#tabs').innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" ${view.tab===k?'aria-current="page"':''}>${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{view.tab=b.dataset.tab;render();window.scrollTo(0,0)});
 }
@@ -639,13 +638,13 @@ function render(){
 }
 function emptyHTML(){
   return `<section class="empty">
-    <h1>Traga o extrato do seu banco e veja para onde vai o seu dinheiro.</h1>
-    <p>Importe o arquivo PDF, OFX ou CSV que o app ou o internet banking do seu banco exporta. O Âncora organiza os lançamentos por categoria, calcula o saldo e aponta o que mudou de um mês para o outro.</p>
-    <div class="row"><button class="btn primary" id="eImport">Importar extrato</button><button class="btn" id="eDemo">Explorar com dados de exemplo</button><button class="btn" id="eManual">Adicionar lançamento à mão</button><button class="btn" id="eFix">Cadastrar contas fixas</button></div>
-    <p class="notes">Dica: no app do banco, use Compartilhar e escolha o Âncora para importar sem salvar o arquivo. Os arquivos são lidos aqui mesmo, no seu celular. Suas senhas do banco nunca passam pelo Âncora.</p>
+    <h1>Conecte seus bancos e veja para onde vai o seu dinheiro.</h1>
+    <p>O Âncora busca o saldo das suas contas pelo Open Finance, organiza os gastos por categoria e aponta o que mudou de um mês para o outro.</p>
+    <div class="row">${FB.user?'<button class="btn primary" id="eOf">Conectar bancos</button>':''}<button class="btn" id="eFix">Cadastrar contas fixas</button><button class="btn" id="eDemo">Explorar com dados de exemplo</button></div>
+    <p class="notes">Suas senhas do banco nunca passam pelo Âncora.</p>
   </section>`;
 }
-function bindEmpty(){const ef=$('#eFix');if(ef)ef.onclick=()=>{view.tab='fixas';render()};$('#eImport').onclick=pickFile;$('#eDemo').onclick=loadDemo;$('#eManual').onclick=()=>openTxDialog()}
+function bindEmpty(){const ef=$('#eFix');if(ef)ef.onclick=()=>{view.tab='fixas';render()};const eo=$('#eOf');if(eo)eo.onclick=openOfDialog;$('#eDemo').onclick=loadDemo}
 
 const PEN='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 function resumoHTML(){
@@ -733,6 +732,7 @@ function staleAccounts(){
     .filter(x=>x.last&&daysSince(x.last)>30&&(!x.a.lastImport||daysSince(x.a.lastImport)>7));
 }
 function staleHTML(){
+  return'';
   const st=staleAccounts();if(!st.length)return'';
   return `<div class="in-item atencao stale" style="margin-bottom:16px"><div><strong>${st.length===1?'Uma conta precisa de extrato novo':st.length+' contas precisam de extrato novo'}</strong><p>${st.map(x=>`${esc(x.a.name)}: último lançamento em ${fmtDate(x.last)}`).join(' · ')}</p></div><button class="btn small" id="staleImp">Importar agora</button></div>`;
 }
@@ -826,40 +826,19 @@ function bindOrc(){
 /* Contas */
 const TYPE_NAME={corrente:'Conta corrente',poupanca:'Poupança',cartao:'Cartão de crédito',dinheiro:'Dinheiro (carteira)'};
 function contasHTML(){
-  return `<div class="grid two" style="margin-top:0">
+  return `<div style="max-width:760px">
   <section class="panel">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Suas contas</h2><button class="btn small" id="newAcc">Nova conta</button></div>
     ${S.accounts.length?S.accounts.map(a=>{const n=S.tx.filter(t=>t.acc===a.id);const last=n.map(t=>t.date).sort().pop();const b=accBalance(a);
       return `<div class="acc"><div class="acc-h">${badge(bankKey(a),true)}<div><b>${esc(a.name)}</b><div class="muted" style="font-size:13px">${TYPE_NAME[a.type]||''} · ${n.length} lançamentos${last?' · último em '+fmtDate(last):''}${a.pluggyId?' · saldo automático pelo banco':a.anchorDate?' · saldo conferido em '+fmtDate(a.anchorDate):''}</div></div></div>
       <b class="num" style="color:${b<0?'var(--out)':'inherit'}">${a.type==='cartao'&&b<0?'fatura '+money(-b):money(b)}</b>
-      <div class="acc-act"><label class="bk-sel">Banco <select data-accbank="${a.id}" aria-label="Banco de ${esc(a.name)}">${bankOptions(a.bank)}</select></label><button class="btn small" data-bal="${a.id}">${a.type==='cartao'?'Corrigir fatura atual':'Corrigir saldo atual'}</button><button class="btn small" data-ren="${a.id}">Renomear</button><button class="btn small danger" data-delacc="${a.id}">Excluir conta</button></div></div>`}).join('')
-    :`<p class="muted">Nenhuma conta ainda. Ao importar um extrato, a conta é criada automaticamente.</p>`}
-  </section>
-  <section class="panel">
-    <h2>Como trazer os dados do seu banco</h2>
-    <ol class="steps">
-      <li>No app ou internet banking, abra o <b>extrato</b> da conta ou a <b>fatura</b> do cartão.</li>
-      <li>Procure a opção <b>Exportar</b>, <b>Baixar</b> ou <b>Compartilhar</b> e escolha <b>OFX</b> (Money), <b>CSV</b> (Excel) ou <b>PDF</b>. O OFX é o mais preciso; no PDF você confere os lançamentos antes de importar.</li>
-      <li>Toque em <b>Compartilhar</b> e escolha o <b>Âncora</b> na lista. Ou salve o arquivo e toque em <b>Importar extrato</b> aqui; dá para escolher vários arquivos de uma vez. Lançamentos repetidos são ignorados, então pode importar períodos que se sobrepõem.</li>
-    </ol>
-    <button class="btn primary" id="cImport" style="margin-top:8px">Importar extrato</button>
-    <p class="muted" style="font-size:13px;margin-top:14px">Funciona com a maioria dos bancos brasileiros: Nubank, Itaú, Bradesco, Banco do Brasil, Caixa, Santander, Inter, C6 e outros. O arquivo OFX traz também o saldo, que o Âncora usa para conferir a conta.</p>
-    <h3 style="margin-top:18px">Onde ficam seus dados</h3>
-    <p class="muted" style="font-size:14px;margin-top:0">${FB.user?`Na sua conta (${esc(FB.user.email)}), protegida por e-mail e senha, e sincronizados entre o celular e o computador. A cópia de segurança continua disponível como garantia extra`:'Somente neste aparelho, sem enviar nada para servidores. Se desinstalar o app ou limpar os dados do navegador, eles serão apagados, então baixe uma cópia de segurança de vez em quando'}${S.lastBackup?` (a última foi em ${fmtDate(S.lastBackup)})`:''}.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn small" id="bkOut">Baixar cópia de segurança</button><button class="btn small" id="bkIn">Restaurar cópia</button></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${S.accounts.some(a=>a.demo)?`<button class="btn small" id="rmDemo2">Remover dados de exemplo</button>`:`<button class="btn small" id="demo2">Carregar dados de exemplo</button>`}<button class="btn small danger" id="wipe">Apagar todos os dados</button></div>
+      <div class="acc-act"><label class="bk-sel">Banco <select data-accbank="${a.id}" aria-label="Banco de ${esc(a.name)}">${bankOptions(a.bank)}</select></label><button class="btn small" data-ren="${a.id}">Renomear</button><button class="btn small danger" data-delacc="${a.id}">Excluir conta</button></div></div>`}).join('')
+    :`<p class="muted">Nenhuma conta ainda. Ao ligar um banco em Saldos automáticos (menu ☰), a conta é criada automaticamente.</p>`}
   </section></div>`;
 }
 function bindContas(){
   document.querySelectorAll('[data-accbank]').forEach(sel=>sel.onchange=()=>{const a=S.accounts.find(x=>x.id===sel.dataset.accbank);a.bank=sel.value||undefined;if(!a.bank)delete a.bank;persist();render();toast(sel.value?`${a.name}: ${BANK[sel.value].n}`:'Banco removido')});
-  $('#cImport').onclick=pickFile;
   $('#newAcc').onclick=()=>openAccDialog();
-  $('#bkOut').onclick=exportBackup;
-  $('#bkIn').onclick=()=>{skipLockOnce=true;const f=$('#bkFile');f.value='';f.click()};
-  const d=$('#demo2');if(d)d.onclick=loadDemo;
-  const r=$('#rmDemo2');if(r)r.onclick=removeDemo;
-  $('#wipe').onclick=async()=>{if(await askConfirm('Apagar todos os dados','Todas as contas, lançamentos, contas fixas, orçamentos e regras de categoria serão apagados da sua conta, em todos os aparelhos. Isso não pode ser desfeito.','Apagar tudo',true)){S={accounts:[],tx:[],budgets:{},rules:{},fixed:[]};persist();render();toast('Todos os dados foram apagados')}};
-  document.querySelectorAll('[data-bal]').forEach(b=>b.onclick=()=>openBalDialog(b.dataset.bal));
   document.querySelectorAll('[data-ren]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.ren);const n=await askText('Renomear conta','Nome da conta',a.name,'Salvar nome');if(n&&n.trim()){a.name=n.trim();persist();render()}});
   document.querySelectorAll('[data-delacc]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.delacc);const n=S.tx.filter(t=>t.acc===a.id).length;
     if(await askConfirm('Excluir conta',`"${a.name}" e seus ${n} lançamentos serão excluídos.`,'Excluir conta',true)){S.accounts=S.accounts.filter(x=>x!==a);S.tx=S.tx.filter(t=>t.acc!==a.id);persist();render();toast('Conta excluída')}});
@@ -952,7 +931,7 @@ function bankPanelHTML(){
   <div class="bk-list">${rows.map(r=>`<button class="bk-row" data-bank="${esc(r.k)}" aria-label="Ver análise de ${esc(groupInfo(r.k).n)}">${badge(r.k,true)}
     <span class="bk-main"><b>${esc(groupInfo(r.k).n)}${S.accounts.some(a=>bankKey(a)===r.k&&a.pluggyId)?' <span class="of-tag">automático</span>':''}</b><small class="num">${[r.hasCard?`fatura ${money(r.fat)}`:'',r.out>0?`gastos em ${monthLabel(m,true)}: ${money(r.out)}`:''].filter(Boolean).join(' · ')||'sem gastos no mês'}</small></span>
     <span class="bk-val num ${r.hasBank&&r.bal<0?'neg':''}">${r.hasBank?money(r.bal):r.hasCard?`<small>fatura</small> ${money(r.fat)}`:'—'}</span></button>`).join('')}</div>
-  <p class="muted" style="font-size:13px;margin:10px 0 0">Toque num banco para ver a análise só dele. O banco de cada conta pode ser trocado em Bancos e importação.</p></section>`;
+  <p class="muted" style="font-size:13px;margin:10px 0 0">Toque num banco para ver a análise só dele. O banco de cada conta pode ser trocado em Bancos.</p></section>`;
 }
 
 /* ---------- Contas fixas ---------- */
@@ -1026,8 +1005,8 @@ function fxRow(x,r){
 }
 function fixasHTML(){
   const m=view.month;
-  const head=`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="margin:0">Contas fixas de ${monthLabel(m).toLowerCase()}</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="fxImp">Importar planilha (Excel)</button><button class="btn small primary" id="fxNew">Adicionar conta fixa</button></div></div>`;
-  if(!fxList().length)return head+`<section class="panel"><h3>Cadastre o que você paga e recebe todo mês</h3><p class="muted" style="max-width:62ch">Aluguel, luz, água, celular, convênio, salário. O Âncora avisa o que já foi pago, o que vence nos próximos dias e quanto sobra depois das contas fixas. Quando o extrato é importado, os pagamentos são reconhecidos sozinhos.</p><p class="muted" style="max-width:62ch">Se você já controla isso numa planilha do Excel com os meses nas colunas, toque em <b>Importar planilha</b>.</p></section>`;
+  const head=`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="margin:0">Contas fixas de ${monthLabel(m).toLowerCase()}</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" id="fxNew">Adicionar conta fixa</button></div></div>`;
+  if(!fxList().length)return head+`<section class="panel"><h3>Cadastre o que você paga e recebe todo mês</h3><p class="muted" style="max-width:62ch">Aluguel, luz, água, celular, convênio, salário. O Âncora avisa o que já foi pago, o que vence nos próximos dias e quanto sobra depois das contas fixas. Os pagamentos são reconhecidos sozinhos pelos lançamentos.</p></section>`;
   const {items,res}=fxStatus(m);
   const out=items.filter(x=>x.f.kind!=='entrada'),inn=items.filter(x=>x.f.kind==='entrada');
   const sum=a=>a.reduce((s,x)=>s+x.exp,0);
@@ -1045,11 +1024,10 @@ function fixasHTML(){
   ${out.length?`<section class="panel" style="margin-top:14px"><h3>Saídas</h3>${[...out].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
   ${inn.length?`<section class="panel" style="margin-top:14px"><h3>Entradas</h3>${[...inn].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
   ${off.length?`<section class="panel" style="margin-top:14px"><h3>Fora deste mês</h3><div class="list">${off.map(f=>`<div class="li"><div class="l"><span>${esc(f.name)}</span><span class="muted">${fxRangeLabel(f)||'sem valor neste mês'}</span></div><button class="btn small" data-fxedit="${f.id}">Editar</button></div>`).join('')}</div></section>`:''}
-  <p class="muted" style="font-size:13px;margin-top:12px">Pagamentos são reconhecidos pelo nome e pelo valor nos lançamentos importados. Se o extrato mostra outro nome (por exemplo, ENEL para a conta de luz), informe em Editar, no campo “Como aparece no extrato”.</p>`;
+  <p class="muted" style="font-size:13px;margin-top:12px">Pagamentos são reconhecidos pelo nome e pelo valor nos lançamentos registrados. Se o extrato mostra outro nome (por exemplo, ENEL para a conta de luz), informe em Editar, no campo “Como aparece no extrato”.</p>`;
 }
 function bindFixas(){
   $('#fxNew').onclick=()=>openFxDialog();
-  $('#fxImp').onclick=pickFile;
   const m=view.month,get=id=>fxList().find(f=>f.id===id);
   document.querySelectorAll('[data-fxedit]').forEach(b=>b.onclick=()=>openFxDialog(get(b.dataset.fxedit)));
   document.querySelectorAll('[data-fxpay]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxpay);(f.paid||(f.paid={}))[m]='manual';persist();render();toast(`${f.name}: marcada como ${f.kind==='entrada'?'recebida':'paga'}`)});
@@ -1662,7 +1640,7 @@ function removeDemo(){
 
 /* ---------- Toast e início ---------- */
 let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800)}
-$('#btnImport').onclick=pickFile;
+
 $('#fab').onclick=()=>openTxDialog();
 async function checkShared(){
   if(!new URLSearchParams(location.search).has('compartilhado'))return;
@@ -1724,13 +1702,13 @@ const IC={
 };
 const ico=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 function drawerHTML(){
-  const nav=[['resumo','Resumo','home'],['tx','Transações','list'],['fixas','Contas fixas','cal'],['orc','Orçamento','target'],['contas','Bancos e importação','bank']];
+  const nav=[['resumo','Resumo','home'],['tx','Transações','list'],['fixas','Contas fixas','cal'],['orc','Orçamento','target'],['contas','Bancos','bank']];
   const item=(id,label,icon,cur)=>`<button class="dr-i" data-dr="${id}" ${cur?'aria-current="page"':''}>${ico(icon)}<span>${label}</span></button>`;
   const canInstall=!isStandalone()&&(installEvt||isIOS);
   return `<div class="dr-head"><div class="logo"><span class="mark" aria-hidden="true">${$('.logo .mark').innerHTML}</span><span>Âncora <span class="logo-sub">Finances</span></span></div><button class="icon-x" id="drClose" aria-label="Fechar menu">✕</button></div>
   <div class="dr-sec">${nav.map(([id,l,i])=>item('tab:'+id,l,i,view.tab===id)).join('')}</div>
   <div class="dr-t">Ações rápidas</div>
-  <div class="dr-sec">${item('import','Importar extrato ou planilha','up')}${item('add','Adicionar lançamento','plus')}${item('adjbal','Corrigir saldo de uma conta','pen')}${FB.user?item('notif','Lançamentos pelas notificações','bell')+item('ofin','Saldos automáticos (bancos)','bank'):''}${item('addfx','Adicionar conta fixa','repeat')}</div>
+  <div class="dr-sec">${FB.user?item('ofin','Saldos automáticos (bancos)','bank'):''}${item('addfx','Adicionar conta fixa','repeat')}</div>
   <div class="dr-t">Segurança e dados</div>
   <div class="dr-sec">${FB.user?item('sec','Conta e acesso','shield')+item('locknow','Bloquear agora','lock'):''}${item('bkout','Baixar cópia de segurança','down')}${item('bkin','Restaurar cópia','restore')}${canInstall?item('install','Instalar app no celular','phone'):''}</div>
   <p class="dr-foot">${FB.user?`Conectado como ${esc(FB.user.email)}. Seus dados são sincronizados entre os aparelhos.`:'Seus dados ficam só neste aparelho.'}${S.lastBackup?` Última cópia de segurança: ${fmtDate(S.lastBackup)}.`:''}</p>`;
@@ -1836,6 +1814,7 @@ async function processInbox(snapDocs){
   }finally{inboxBusy=false;if(inboxAgain){inboxAgain=false;processInbox()}}
 }
 function startInbox(){
+  if(FB.inboxUnsub){FB.inboxUnsub();FB.inboxUnsub=null}FB.inboxKey=null;return;
   if(!FB.user||!FB.db)return;
   const key=S.inbox&&S.inbox.key;
   if(FB.inboxKey===key)return;
@@ -2264,10 +2243,12 @@ async function openSecurityDialog(){
     <div class="sec-row"><div><b>Biometria neste aparelho</b><small>${bioOk?(LK.bio?'Ativa: entre com a digital ou o rosto':'Entre com a digital ou o rosto, sem digitar a senha'):'Este aparelho ou navegador não oferece biometria para apps da web'}</small></div><div class="sec-act">${bioOk?(LK.bio?'<button class="btn small" id="sBioOff">Desativar</button>':'<button class="btn small primary" id="sBioOn">Ativar</button>'):''}</div></div>
     <p class="muted" style="font-size:13px;margin:12px 0 0">A senha ou a biometria são pedidas quando você abre o app de novo depois de fechá-lo. Trocar de aba ou bloquear a tela do celular não pede de novo.</p>
     <div class="field"><label for="sName">Seu nome</label><input id="sName" value="${esc(LK.name||'')}" placeholder="Seu nome"></div>
+    <div class="dlg-act" style="justify-content:flex-start"><button class="btn small danger" id="sWipe">Apagar todos os dados</button></div>
     <div class="dlg-act"><button class="btn danger" id="sOut">Sair da conta</button><button class="btn" id="sClose">Fechar</button></div>`,()=>{
     $('#sClose').onclick=closeDlg;
     const sv=$('#sVer');if(sv)sv.onclick=async()=>{try{await FB.user.sendEmailVerification();toast('E-mail de confirmação enviado')}catch(e){toast(fbErr(e))}};
     $('#sPw').onclick=changePassword;
+    $('#sWipe').onclick=async()=>{if(await askConfirm('Apagar todos os dados','Todas as contas, lançamentos, contas fixas, orçamentos e regras de categoria serão apagados da sua conta, em todos os aparelhos. Isso não pode ser desfeito.','Apagar tudo',true)){S={accounts:[],tx:[],budgets:{},rules:{},fixed:[]};persist();render();toast('Todos os dados foram apagados')}};
     const bon=$('#sBioOn');if(bon)bon.onclick=async()=>{await enableBio();openSecurityDialog()};
     const boff=$('#sBioOff');if(boff)boff.onclick=()=>{delete LK.bio;saveLK();toast('Biometria desativada neste aparelho');openSecurityDialog()};
     $('#sName').onchange=async()=>{LK.name=$('#sName').value.trim();saveLK();try{await FB.user.updateProfile({displayName:LK.name})}catch(e){}toast('Nome salvo')};

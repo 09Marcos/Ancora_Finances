@@ -28,40 +28,5 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "share_target": {
-    "action": "./share",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "files": [
-        {
-          "name": "files",
-          "accept": [
-            "application/pdf",
-            ".pdf",
-            "text/csv",
-            "text/comma-separated-values",
-            "application/csv",
-            ".csv",
-            "application/x-ofx",
-            "application/ofx",
-            "application/vnd.intu.qfx",
-            "application/x-qfx",
-            ".ofx",
-            ".qfx",
-            "text/plain",
-            ".txt",
-            "application/octet-stream",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".xlsx",
-            "application/vnd.ms-excel",
-            ".xls"
-          ]
-        }
-      ]
-    }
-  }
+  ]
 }
