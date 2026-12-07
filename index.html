@@ -325,6 +325,24 @@ body.is-locked .top,body.is-locked main,body.is-locked .fab-wrap{visibility:hidd
 .ptr.spin svg{animation:ptrspin .8s linear infinite}
 @keyframes ptrspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.ptr.spin svg{animation:none}}
+.bp{margin-bottom:16px}
+.bp-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:10px}
+.bp-head h2{margin:0}.bp-head span{font-size:13px}
+.bp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+@media(max-width:600px){.bp-grid{grid-template-columns:1fr 1fr;gap:8px}}
+.bp-t{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px;cursor:pointer;min-width:0;color:var(--ink);transition:border-color .12s,box-shadow .12s}
+.bp-t:hover{border-color:var(--ink-3)}
+.bp-t.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;background:var(--brand-soft)}
+.bp-top{display:flex;width:100%;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.bp-ck{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--brand-ink)}
+.bp-t.on .bp-ck{background:var(--brand);border-color:var(--brand)}
+.bp-n{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bp-auto{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--in);flex:none}
+.bp-v{font-size:18px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.bp-v small{font-size:12px;font-weight:500;color:var(--ink-3)}
+.bp-s{font-size:12px;color:var(--ink-3)}
+.bk-all{font-size:17px}
+.bp-t.on .bk{background:var(--surface)}
+@media (prefers-reduced-motion: reduce){.bp-t{transition:none}}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .seg button{border:0;background:var(--surface);padding:8px 14px;cursor:pointer;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
@@ -620,7 +638,7 @@ function renderTop(){
   $('#month').innerHTML=`<button id="mPrev" aria-label="Mês anterior">‹</button><span>${monthLabel(view.month)}</span><button id="mNext" aria-label="Próximo mês" ${view.month>=maxM?'disabled':''}>›</button>`;
   $('#mPrev').onclick=()=>{view.month=addMonths(view.month,-1);render()};
   $('#mNext').onclick=()=>{view.month=addMonths(view.month,1);render()};
-  const tabs=[['resumo','Resumo'],['tx','Transações'],['fixas','Contas fixas'],['orc','Orçamento'],['contas','Bancos']];
+  const tabs=[['resumo','Resumo'],['fixas','Contas fixas'],['orc','Orçamento'],['contas','Bancos']];
   $('#tabs').innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" ${view.tab===k?'aria-current="page"':''}>${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{view.tab=b.dataset.tab;render();window.scrollTo(0,0)});
 }
@@ -629,9 +647,8 @@ function render(){
   $('#fabWrap').hidden=!hasData();
   const app=$('#app');
   if(!S.tx.length&&!S.accounts.length&&!(S.fixed||[]).length&&view.tab!=='contas'&&view.tab!=='fixas'){app.innerHTML=emptyHTML();bindEmpty();return}
-  if(view.bank&&!S.accounts.some(a=>bankKey(a)===view.bank))view.bank='';
-  if(view.tab==='resumo'){app.innerHTML=bankChipsHTML()+withScope(resumoHTML);bindResumo();bindBankChips()}
-  else if(view.tab==='tx'){app.innerHTML=bankChipsHTML()+withScope(txHTML);bindTx();bindBankChips()}
+  if(view.tab==='tx')view.tab='resumo';
+  if(view.tab==='resumo'){app.innerHTML=bankPickerHTML()+withScope(resumoHTML);bindResumo();bindBankPicker()}
   else if(view.tab==='orc'){app.innerHTML=orcHTML();bindOrc()}
   else if(view.tab==='fixas'){app.innerHTML=fixasHTML();bindFixas()}
   else {app.innerHTML=contasHTML();bindContas()}
@@ -658,14 +675,14 @@ function resumoHTML(){
   const top=Object.values(st.byMerchant).sort((a,b)=>b.total-a.total).slice(0,6);
   const rec=recurring(m).slice(0,6);
   const demo=S.accounts.some(a=>a.demo);
-  const scoped=!!view.bank,gname=scoped?groupInfo(view.bank).n:'';
+  const selB=selBanks(),scoped=selB.length>0,gname=selB.map(k=>groupInfo(k).n).join(' + ');
   return `
   ${staleHTML()}
   ${fxResumoHTML()}
   ${demo?`<div class="in-item atencao" style="margin-bottom:16px"><strong>Você está vendo dados de exemplo</strong><p>Quando quiser usar com seus dados, <button class="btn small" id="rmDemo">remova o exemplo</button> e importe o extrato do seu banco.</p></div>`:''}
   <section class="hero">
     <div>
-      <div class="bal-label">${scoped?`${badge(view.bank)} Saldo no ${esc(gname)} hoje`:'Saldo em contas hoje'}</div>
+      <div class="bal-label">${scoped?`${selB.length===1?badge(selB[0])+' ':''}Saldo ${selB.length===1?'no':'em'} ${esc(gname)} hoje`:'Saldo em todos os bancos hoje'}</div>
       <div class="bal num ${bal<0?'neg':''}">${banks.length?money(bal):'—'}</div>
       <div class="accs">${banks.map(a=>`<button class="chip chip-btn" data-adj="${a.id}" title="Corrigir saldo de ${esc(a.name)}">${esc(a.name)} <b class="num">${money(accBalance(a))}</b>${PEN}</button>`).join('')}
       ${cards.map(a=>{const b=accBalance(a);return `<button class="chip chip-btn" data-adj="${a.id}" title="Corrigir fatura de ${esc(a.name)}">${esc(a.name)} <b class="num">${b<0?'fatura '+money(-b):money(b)}</b>${PEN}</button>`}).join('')}</div>
@@ -685,7 +702,6 @@ function resumoHTML(){
     </div>
   </section>
 
-  ${scoped?'':bankPanelHTML()}
   <div class="grid two">
     <section class="panel">
       <h2>Gastos por categoria</h2>
@@ -902,19 +918,52 @@ function groupInfo(key){
 function bankGroups(){const ks=[];for(const a of S.accounts){const k=bankKey(a);if(!ks.includes(k))ks.push(k)}return ks}
 const badge=(key,big)=>`<span class="bk${big?' bk-lg':''}" aria-hidden="true">${esc(groupInfo(key).ab)}</span>`;
 function bankOptions(sel){return `<option value="">Outro ou não sei</option>${BANKS.map(b=>`<option value="${b.id}" ${b.id===sel?'selected':''}>${esc(b.n)}</option>`).join('')}`}
+const BANKS_KEY='ancora:bancos';
+function selBanks(){
+  const gs=bankGroups();
+  if(!Array.isArray(view.banks)){try{view.banks=JSON.parse(localStorage.getItem(BANKS_KEY))||[]}catch(e){view.banks=[]}}
+  view.banks=view.banks.filter(k=>gs.includes(k));
+  return view.banks;
+}
+function setBanks(arr){view.banks=arr;try{localStorage.setItem(BANKS_KEY,JSON.stringify(arr))}catch(e){}}
 function withScope(fn){
-  if(!view.bank)return fn();
-  const keep=S;const accs=S.accounts.filter(a=>bankKey(a)===view.bank);
-  if(!accs.length){view.bank='';return fn()}
+  const sel=selBanks();if(!sel.length)return fn();
+  const keep=S;const set=new Set(sel);const accs=S.accounts.filter(a=>set.has(bankKey(a)));
+  if(!accs.length)return fn();
   const ids=new Set(accs.map(a=>a.id));
   S={...keep,accounts:accs,tx:keep.tx.filter(t=>ids.has(t.acc)),budgets:{},fixed:[]};
   try{return fn()}finally{S=keep}
 }
-function bankChipsHTML(){
-  const gs=bankGroups();if(gs.length<2)return'';
-  return `<div class="bk-chips" role="group" aria-label="Filtrar por banco"><button class="bk-chip" data-bank="" aria-pressed="${!view.bank}">Todos os bancos</button>${gs.map(k=>`<button class="bk-chip" data-bank="${esc(k)}" aria-pressed="${view.bank===k}">${badge(k)}<span>${esc(groupInfo(k).n)}</span></button>`).join('')}</div>`;
+function bankTotals(k){
+  const accs=S.accounts.filter(a=>bankKey(a)===k);
+  const hasBank=accs.some(a=>a.type!=='cartao');
+  return {hasBank,bal:accs.filter(a=>a.type!=='cartao').reduce((s,a)=>s+accBalance(a),0),fat:accs.filter(a=>a.type==='cartao').reduce((s,a)=>s+Math.max(0,-accBalance(a)),0),hasCard:accs.some(a=>a.type==='cartao'),auto:accs.some(a=>a.pluggyId)};
 }
-function bindBankChips(){document.querySelectorAll('[data-bank]').forEach(b=>b.onclick=()=>{view.bank=b.dataset.bank;view.fAcc='';render();window.scrollTo(0,0)})}
+function bankPickerHTML(){
+  const gs=bankGroups();if(gs.length<2)return'';
+  const sel=selBanks(),all=!sel.length;
+  const tot=gs.reduce((s,k)=>{const t=bankTotals(k);return s+(t.hasBank?t.bal:0)},0);
+  const tile=(k,label,ab,val,sub,on,auto)=>`<button class="bp-t${on?' on':''}" data-bp="${esc(k)}" aria-pressed="${on}">
+      <span class="bp-top">${ab}<span class="bp-ck" aria-hidden="true">${on?'✓':''}</span></span>
+      <span class="bp-n">${esc(label)}${auto?'<i class="bp-auto" title="Saldo automático pelo banco"></i>':''}</span>
+      <span class="bp-v num">${val}</span>${sub?`<span class="bp-s num">${sub}</span>`:''}</button>`;
+  return `<section class="bp" aria-label="Escolher bancos">
+    <div class="bp-head"><h2>Seus bancos</h2><span class="muted">${all?'Toque num banco para ver só ele':`${sel.length} selecionado${sel.length>1?'s':''} · toque em outro para somar`}</span></div>
+    <div class="bp-grid">
+      ${tile('',`Todos os bancos`,'<span class="bk bk-lg bk-all" aria-hidden="true">∑</span>',money(tot),'',all,false)}
+      ${gs.map(k=>{const t=bankTotals(k);return tile(k,groupInfo(k).n,badge(k,true),t.hasBank?money(t.bal):`<small>fatura</small> ${money(t.fat)}`,t.hasBank&&t.hasCard?`fatura ${money(t.fat)}`:'',sel.includes(k),t.auto)}).join('')}
+    </div></section>`;
+}
+function bindBankPicker(){
+  document.querySelectorAll('[data-bp]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.bp;let sel=[...selBanks()];
+    if(!k)sel=[];
+    else if(sel.includes(k))sel=sel.filter(x=>x!==k);
+    else sel.push(k);
+    if(sel.length&&sel.length===bankGroups().length)sel=[];
+    setBanks(sel);render();
+  });
+}
 function bankPanelHTML(){
   const gs=bankGroups();if(!gs.length)return'';
   const m=view.month;
@@ -1257,7 +1306,7 @@ function openBalDialog(id){
   if(!S.accounts.length){
     openDlg(`<h2>Corrigir saldo</h2><p class="muted">Você ainda não tem contas. Crie uma conta e informe o saldo atual dela.</p><div class="dlg-act"><button class="btn" id="bCancel">Cancelar</button><button class="btn primary" id="bNew">Criar conta</button></div>`,()=>{$('#bCancel').onclick=closeDlg;$('#bNew').onclick=()=>{closeDlg();openAccDialog()}});return;
   }
-  const pool=view.bank?S.accounts.filter(x=>bankKey(x)===view.bank):S.accounts;
+  const pool=selBanks().length?S.accounts.filter(x=>selBanks().includes(bankKey(x))):S.accounts;
   let a=S.accounts.find(x=>x.id===id)||pool.find(x=>x.type!=='cartao')||pool[0]||bankAccs()[0]||S.accounts[0];
   const draw=()=>{
     const card=a.type==='cartao',cur=accBalance(a);
@@ -1703,7 +1752,7 @@ const IC={
 };
 const ico=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 function drawerHTML(){
-  const nav=[['resumo','Resumo','home'],['tx','Transações','list'],['fixas','Contas fixas','cal'],['orc','Orçamento','target'],['contas','Bancos','bank']];
+  const nav=[['resumo','Resumo','home'],['fixas','Contas fixas','cal'],['orc','Orçamento','target'],['contas','Bancos','bank']];
   const item=(id,label,icon,cur)=>`<button class="dr-i" data-dr="${id}" ${cur?'aria-current="page"':''}>${ico(icon)}<span>${label}</span></button>`;
   const canInstall=!isStandalone()&&(installEvt||isIOS);
   return `<div class="dr-head"><div class="logo"><span class="mark" aria-hidden="true">${$('.logo .mark').innerHTML}</span><span>Âncora <span class="logo-sub">Finances</span></span></div><button class="icon-x" id="drClose" aria-label="Fechar menu">✕</button></div>
