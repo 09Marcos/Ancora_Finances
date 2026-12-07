@@ -317,6 +317,7 @@ body.is-locked .top,body.is-locked main,body.is-locked .fab-wrap{visibility:hidd
 .of-src b{display:block;font-size:14px}.of-src small{color:var(--ink-3);font-size:12px}
 .of-sel{display:flex;flex-direction:column;gap:6px}.of-sel select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px;font-size:13px;width:100%}
 @media(max-width:480px){.of-row{grid-template-columns:1fr}}
+.of-adv{margin:6px 0 10px;font-size:14px}.of-adv summary{cursor:pointer;color:var(--ink-3);padding:6px 0}
 .of-ta{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 11px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
 .summary b.neg{color:var(--out)}
 .ptr{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translate(-50%,-40px);opacity:0;z-index:40;width:42px;height:42px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center;color:var(--ink-3);pointer-events:none;transition:opacity .15s}
@@ -845,6 +846,7 @@ function contasHTML(){
   return `<div style="max-width:760px">
   <section class="panel">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Suas contas</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${FB.user?'<button class="btn small primary" id="connBank">+ Conectar banco</button>':''}<button class="btn small" id="newAcc">Nova conta</button></div></div>
+    ${FB.user?`<div class="of-line" style="margin:6px 0 4px">${S.of&&S.of.url?`<span>${S.accounts.filter(a=>a.pluggyId).length} conta${S.accounts.filter(a=>a.pluggyId).length===1?'':'s'} com saldo automático${S.of.lastSync?' · atualizado '+relTime(S.of.lastSync):''}</span>`:'<span>Nenhum banco conectado ainda</span>'}<button class="lock-link of-btn" id="ofManage">Gerenciar conexões</button></div>`:''}
     ${S.accounts.length?S.accounts.map(a=>{const n=S.tx.filter(t=>t.acc===a.id);const last=n.map(t=>t.date).sort().pop();const b=accBalance(a);
       return `<div class="acc"><div class="acc-h">${badge(bankKey(a),true)}<div><b>${esc(a.name)}</b><div class="muted" style="font-size:13px">${TYPE_NAME[a.type]||''} · ${n.length} lançamentos${last?' · último em '+fmtDate(last):''}${a.pluggyId?' · saldo automático pelo banco':a.anchorDate?' · saldo conferido em '+fmtDate(a.anchorDate):''}</div></div></div>
       <b class="num" style="color:${b<0?'var(--out)':'inherit'}">${a.type==='cartao'&&b<0?'fatura '+money(-b):money(b)}</b>
@@ -855,6 +857,7 @@ function contasHTML(){
 function bindContas(){
   document.querySelectorAll('[data-accbank]').forEach(sel=>sel.onchange=()=>{const a=S.accounts.find(x=>x.id===sel.dataset.accbank);a.bank=sel.value||undefined;if(!a.bank)delete a.bank;persist();render();toast(sel.value?`${a.name}: ${BANK[sel.value].n}`:'Banco removido')});
   $('#newAcc').onclick=()=>openAccDialog();
+  const om=$('#ofManage');if(om)om.onclick=openOfDialog;
   const cb=$('#connBank');if(cb)cb.onclick=()=>(S.of&&S.of.url)?ofConnectBank():openOfDialog();
   document.querySelectorAll('[data-ren]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.ren);const n=await askText('Renomear conta','Nome da conta',a.name,'Salvar nome');if(n&&n.trim()){a.name=n.trim();persist();render()}});
   document.querySelectorAll('[data-delacc]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.delacc);const n=S.tx.filter(t=>t.acc===a.id).length;
@@ -1758,7 +1761,7 @@ function drawerHTML(){
   return `<div class="dr-head"><div class="logo"><span class="mark" aria-hidden="true">${$('.logo .mark').innerHTML}</span><span>Âncora <span class="logo-sub">Finances</span></span></div><button class="icon-x" id="drClose" aria-label="Fechar menu">✕</button></div>
   <div class="dr-sec">${nav.map(([id,l,i])=>item('tab:'+id,l,i,view.tab===id)).join('')}</div>
   <div class="dr-t">Ações rápidas</div>
-  <div class="dr-sec">${FB.user?item('conn','Conectar banco','plus')+item('ofin','Saldos automáticos (bancos)','bank'):''}${item('addfx','Adicionar conta fixa','repeat')}</div>
+  <div class="dr-sec">${FB.user?item('conn','Conectar banco','plus'):''}${item('addfx','Adicionar conta fixa','repeat')}</div>
   <div class="dr-t">Segurança e dados</div>
   <div class="dr-sec">${FB.user?item('sec','Conta e acesso','shield')+item('locknow','Bloquear agora','lock'):''}${item('bkout','Baixar cópia de segurança','down')}${item('bkin','Restaurar cópia','restore')}${canInstall?item('install','Instalar app no celular','phone'):''}</div>
   <p class="dr-foot">${FB.user?`Conectado como ${esc(FB.user.email)}. Seus dados são sincronizados entre os aparelhos.`:'Seus dados ficam só neste aparelho.'}${S.lastBackup?` Última cópia de segurança: ${fmtDate(S.lastBackup)}.`:''}</p>`;
@@ -2068,11 +2071,13 @@ function openOfMapDialog(res,list){return new Promise(resolve=>{
 async function openOfDialog(){
   if(!FB.user){await infoDlg('Saldos automáticos','<p>Esse recurso precisa que você esteja conectado com e-mail e senha.</p>');return}
   const of=S.of||{};const linked=S.accounts.filter(a=>a.pluggyId);
-  openDlg(`<h2>Saldos automáticos</h2>
-    <p class="muted" style="margin-top:0">O Âncora busca o saldo das suas contas pelo Open Finance (Pluggy), ao abrir o app, ao puxar a tela para baixo e a cada 30 minutos de uso.</p>
+  openDlg(`<h2>${of.url?'Bancos conectados':'Saldos automáticos'}</h2>
+    <p class="muted" style="margin-top:0">${of.url?'Estas contas recebem o saldo direto do banco pelo Open Finance: ao abrir o app, ao puxar a tela para baixo e a cada 30 minutos de uso. Para incluir outro banco, toque em Conectar banco.':'O Âncora busca o saldo das suas contas pelo Open Finance (Pluggy). Cole abaixo o endereço do intermediário para começar.'}</p>
     ${of.url?`<div class="dlg-act" style="justify-content:flex-start;margin:0 0 12px"><button class="btn primary" id="ofConn">+ Conectar banco</button></div>`:''}
+    ${of.url?'<details class="of-adv"><summary>Configuração técnica</summary>':''}
     <div class="field"><label for="ofUrl">Endereço do intermediário (Cloudflare)</label><input id="ofUrl" inputmode="url" autocomplete="off" placeholder="https://ancora-pluggy.seu-usuario.workers.dev" value="${esc(of.url||'')}"></div>
-    <div class="field"><label for="ofItems">IDs das conexões (preenchidos sozinhos ao conectar um banco)</label><textarea id="ofItems" rows="3" class="of-ta" placeholder="Cole aqui o Item ID de cada conexão do Dashboard da Pluggy">${esc((of.items||[]).join('\n'))}</textarea></div>
+    <div class="field"><label for="ofItems">IDs das conexões (o app preenche sozinho; não precisa mexer)</label><textarea id="ofItems" rows="3" class="of-ta" placeholder="Cole aqui o Item ID de cada conexão do Dashboard da Pluggy">${esc((of.items||[]).join('\n'))}</textarea></div>
+    ${of.url?'</details>':''}
     <p id="ofE" style="color:var(--out);margin:0"></p>
     ${of.url?`<div class="summary" style="margin-top:10px">
       <div><span>Última atualização</span><b>${of.lastSync?relTime(of.lastSync):'nunca'}</b></div>
@@ -2080,7 +2085,7 @@ async function openOfDialog(){
     </div>
     <h3 style="margin-top:12px">Contas ligadas</h3>
     ${linked.length?`<div class="list">${linked.map(a=>`<div class="li"><div class="l">${badge(bankKey(a))}<span>${esc(a.name)}</span></div><button class="btn small" data-ofun="${a.id}">Desligar</button></div>`).join('')}</div>`:'<p class="muted" style="font-size:14px">Nenhuma conta ligada ainda.</p>'}`:''}
-    <div class="dlg-act" style="flex-wrap:wrap">${of.url?'<button class="btn danger" id="ofOff">Desativar</button><button class="btn" id="ofMap">Ligar contas de novo</button><button class="btn" id="ofRef">Pedir dados novos ao banco</button>':''}<button class="btn" id="ofClose">Fechar</button><button class="btn primary" id="ofSave">${of.url?'Salvar e atualizar':'Conectar'}</button></div>`,()=>{
+    <div class="dlg-act" style="flex-wrap:wrap">${of.url?'<button class="btn danger" id="ofOff">Desativar</button><button class="btn" id="ofMap">Ligar contas de novo</button><button class="btn" id="ofRef">Pedir dados novos ao banco</button>':''}<button class="btn" id="ofClose">Fechar</button><button class="btn ${of.url?'':'primary'}" id="ofSave">${of.url?'Atualizar saldos':'Conectar'}</button></div>`,()=>{
     $('#ofClose').onclick=closeDlg;
     const oc=$('#ofConn');if(oc)oc.onclick=()=>{closeDlg();ofConnectBank()};
     dlg.querySelectorAll('[data-ofren]').forEach(b=>b.onclick=()=>{closeDlg();ofConnectBank(b.dataset.ofren)});
