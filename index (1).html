@@ -1,0 +1,2364 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Âncora Finances</title>
+<meta name="description" content="Controle financeiro pessoal: importe extratos e acompanhe saldo e gastos.">
+<meta name="theme-color" content="#EDF0EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11171E" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="firebase-config.js"></script>
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Âncora">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EDF0EF; --surface:#FFFFFF; --surface-2:#F5F7F6; --ink:#1B2530; --ink-2:#47545F; --ink-3:#77838D;
+  --line:#DAE0DE; --brand:#24508F; --brand-ink:#FFFFFF; --brand-soft:#E3EAF5;
+  --in:#2E7D5B; --out:#B5452F; --warn:#9C6512; --warn-soft:#FBF0DC; --good-soft:#E2F1E9; --bad-soft:#F8E4DF;
+  --focus:#2F6FD6;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11171E; --surface:#19212A; --surface-2:#1F2833; --ink:#E6EBEE; --ink-2:#B1BCC5; --ink-3:#83909B;
+    --line:#2B3642; --brand:#86ABE3; --brand-ink:#0E1620; --brand-soft:#1F2D42;
+    --in:#62C095; --out:#E8806A; --warn:#E3AE57; --warn-soft:#3A2F1C; --good-soft:#1C3329; --bad-soft:#3B2420;
+    --focus:#8DB4F0; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11171E; --surface:#19212A; --surface-2:#1F2833; --ink:#E6EBEE; --ink-2:#B1BCC5; --ink-3:#83909B;
+  --line:#2B3642; --brand:#86ABE3; --brand-ink:#0E1620; --brand-soft:#1F2D42;
+  --in:#62C095; --out:#E8806A; --warn:#E3AE57; --warn-soft:#3A2F1C; --good-soft:#1C3329; --bad-soft:#3B2420;
+  --focus:#8DB4F0; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);overscroll-behavior-y:contain}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{overscroll-behavior-y:contain;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+img,svg{max-width:100%}
+
+/* Topo */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.top-in{max-width:1120px;margin:0 auto;padding:12px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo .mark{width:34px;height:34px;border-radius:10px;background:#1D3F6E;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.logo-sub{font-weight:500;color:var(--ink-2)}
+.month{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.month button{border:0;background:none;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;line-height:1}
+.month button:hover{background:var(--surface-2)}
+.month button:disabled{opacity:.3;cursor:default}
+.month span{min-width:150px;text-align:center;font-weight:600}
+.status{font-size:13px;color:var(--ink-3);min-width:0}
+.tabs{flex-basis:100%;display:flex;gap:4px;overflow-x:auto;margin-top:2px}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--ink-2);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--brand)}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--out)}
+.btn.small{padding:6px 10px;font-size:14px;border-radius:8px}
+.btn:disabled{opacity:.55;cursor:default}
+
+main{max-width:1120px;margin:0 auto;padding:22px 20px 110px}
+.fab-wrap{position:fixed;right:0;bottom:0;z-index:30;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px)) 0;pointer-events:none}
+.fab{pointer-events:auto;width:58px;height:58px;border-radius:18px;border:0;background:var(--brand);color:var(--brand-ink);font-size:30px;line-height:1;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center}
+.fab:hover{filter:brightness(1.08)}
+.stale{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h2{font-size:17px;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:15px;margin:0 0 8px}
+.muted{color:var(--ink-3)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+.grid{display:grid;gap:16px;margin-top:16px}
+@media(min-width:860px){.grid.two{grid-template-columns:1.15fr 1fr}.grid.half{grid-template-columns:1fr 1fr}}
+
+/* Topo do resumo: saldo + faixa do mês */
+.hero{display:grid;gap:22px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px}
+@media(min-width:860px){.hero{grid-template-columns:minmax(260px,.8fr) 1.4fr;align-items:end}}
+.bal-label{color:var(--ink-2);font-weight:500}
+.bal{font-size:clamp(34px,6vw,52px);font-weight:800;letter-spacing:-.035em;line-height:1.05;margin:4px 0 10px}
+.bal.neg{color:var(--out)}
+.accs{display:flex;flex-wrap:wrap;gap:6px}
+.chip-btn{cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:13px}
+.chip-btn:hover{border-color:var(--brand);color:var(--ink)}
+.chip-btn svg{color:var(--ink-3)}
+.adj-who{display:flex;align-items:center;gap:10px;margin:0 0 12px}.adj-who b{display:block}.adj-who small{color:var(--ink-3);font-size:13px}
+.lock-link.adj-link{margin-top:6px;padding:4px 0;font-size:14px}
+.chip{font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--ink-2)}
+.chip b{color:var(--ink);font-weight:600}
+.flow-nums{display:flex;flex-wrap:wrap;gap:8px 28px;margin-bottom:12px}
+.flow-nums div{display:flex;flex-direction:column}
+.flow-nums small{color:var(--ink-3);font-size:13px}
+.flow-nums strong{font-size:20px;letter-spacing:-.02em}
+.strip{display:flex;flex-direction:column;gap:6px}
+.strip-row{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--surface-2)}
+.strip-row > i{display:block;height:100%;min-width:2px}
+.strip-row > i + i{border-left:2px solid var(--surface)}
+.strip-cap{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-3)}
+
+/* Barras de categorias */
+.cats{display:flex;flex-direction:column;gap:11px}
+.cat-row{display:grid;grid-template-columns:minmax(110px,150px) 1fr auto;gap:10px;align-items:center}
+.cat-name{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}
+.cat-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.bar{position:relative;height:12px;background:var(--surface-2);border-radius:4px}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.bar .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55}
+.cat-val{text-align:right;font-size:14px;white-space:nowrap}
+.cat-val small{display:block;color:var(--ink-3);font-size:12px}
+
+/* Insights */
+.ins{display:flex;flex-direction:column;gap:10px}
+.in-item{border-radius:10px;padding:11px 13px;background:var(--surface-2);border-left:4px solid var(--ink-3)}
+.in-item.bom{background:var(--good-soft);border-left-color:var(--in)}
+.in-item.atencao{background:var(--warn-soft);border-left-color:var(--warn)}
+.in-item.ruim{background:var(--bad-soft);border-left-color:var(--out)}
+.in-item strong{display:block;margin-bottom:2px}
+.in-item p{margin:0;font-size:14px;color:var(--ink-2)}
+
+.legend{display:flex;gap:14px;font-size:13px;color:var(--ink-2);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:inherit;fill:var(--ink-3);font-size:14px}
+
+.list{display:flex;flex-direction:column}
+.li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.li:last-child{border-bottom:0}
+.li .l{display:flex;align-items:center;gap:8px;min-width:0}
+.li .l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Claude */
+.ai{margin-top:16px}
+.ai-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}
+.ai-out{margin-top:12px;font-size:15px;line-height:1.6;max-width:75ch}
+.ai-out p{margin:0 0 10px}
+.ai-out ul{margin:0 0 10px;padding-left:20px}
+.ai-out li{margin-bottom:6px}
+
+/* Transações */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.filters input,.filters select,.field input,.field select{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 11px;min-width:0}
+.filters input{flex:1 1 220px}
+.day{margin-top:18px}
+.day-h{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-3);font-weight:600;padding:0 4px 6px}
+.tx{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-bottom-width:0;padding:10px 12px}
+.day-h + .tx{border-radius:12px 12px 0 0}
+.day .tx:last-child{border-radius:0 0 12px 12px;border-bottom-width:1px}
+.day-h + .tx:last-child{border-radius:12px}
+.tx-desc{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink-3)}
+.tx-meta select{border:1px solid var(--line);background:var(--surface-2);border-radius:7px;padding:2px 6px;font-size:13px;max-width:190px}
+.tx-amt{font-weight:600;text-align:right;white-space:nowrap}
+.tx-amt.pos{color:var(--in)}
+.tx-act{grid-column:2;justify-self:end}
+.icon-btn{border:0;background:none;cursor:pointer;color:var(--ink-3);padding:2px 6px;border-radius:6px;font-size:13px}
+.icon-btn:hover{background:var(--surface-2);color:var(--out)}
+
+/* Orçamento */
+.bud{display:grid;grid-template-columns:minmax(120px,170px) 1fr 120px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.bud:last-child{border-bottom:0}
+.bud input{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;text-align:right}
+.bud-info{font-size:13px;color:var(--ink-3);margin-top:4px}
+@media(max-width:560px){.bud{grid-template-columns:1fr 110px}.bud .bud-bar{grid-column:1/-1;grid-row:2}}
+
+/* Contas */
+.acc{display:grid;grid-template-columns:1fr auto;gap:6px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.acc:last-child{border-bottom:0}
+.acc-act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.steps{margin:0;padding-left:20px;color:var(--ink-2)}
+.steps li{margin-bottom:6px}
+
+/* Vazio */
+.empty{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:36px 28px;max-width:720px}
+.empty h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.03em;line-height:1.15;margin:0 0 10px}
+.empty p{color:var(--ink-2);max-width:60ch}
+.empty .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.notes{margin-top:22px;font-size:14px;color:var(--ink-3);max-width:62ch}
+
+/* Diálogo */
+dialog{border:1px solid var(--line);border-radius:16px;padding:0;background:var(--surface);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(10,16,24,.45)}
+.dlg{padding:22px}
+.dlg h2{font-size:19px}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.field label{font-size:13px;color:var(--ink-2);font-weight:600}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg-act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.summary{background:var(--surface-2);border-radius:10px;padding:12px 14px;font-size:14px;margin-bottom:14px}
+.summary div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.review{max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.rv{display:grid;grid-template-columns:auto 44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px}
+.rv:last-child{border-bottom:0}
+.rv-d{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-a{border:1px solid var(--line);background:var(--surface-2);border-radius:7px;padding:3px 8px;cursor:pointer;font-weight:600;white-space:nowrap}
+.rv-a.pos{color:var(--in)}
+.fx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.fx:last-child{border-bottom:0}
+.fx-main{min-width:0}.fx-main b{display:block}.fx-main small{color:var(--ink-3);font-size:13px}
+.fx-v{white-space:nowrap}
+.fx-act{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px}
+.fx-st{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;background:var(--surface-2);color:var(--ink-2)}
+.fx-st.ok{background:var(--good-soft);color:var(--in)}.fx-st.bad{background:var(--bad-soft);color:var(--out)}.fx-st.warn{background:var(--warn-soft);color:var(--warn)}.fx-st.skip{opacity:.7}
+.fx-sum{margin-bottom:0}
+.rv-h{padding:8px 10px;font-size:12px;font-weight:700;color:var(--ink-3);background:var(--surface-2);border-bottom:1px solid var(--line)}
+.pl{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.pl-n{min-width:0}.pl-n b{display:block;font-size:14px}.pl-n small{font-size:12px}
+.pl select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 6px;font-size:13px;max-width:52%}
+@media(max-width:560px){.fx{grid-template-columns:minmax(0,1fr) auto}.fx-st{grid-column:1/-1;justify-self:start}.fx-act{grid-column:1/-1}}
+.menu-btn{border:0;background:none;width:40px;height:40px;margin-left:-8px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
+.menu-btn:hover{background:var(--surface-2)}
+.drawer{position:fixed;inset:0;z-index:60}
+.drawer-bg{position:absolute;inset:0;background:rgba(10,16,24,.45);opacity:0;transition:opacity .2s}
+.drawer-panel{position:absolute;top:0;bottom:0;left:0;width:min(310px,86vw);background:var(--surface);border-right:1px solid var(--line);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 10px calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-100%);transition:transform .2s ease-out;box-shadow:8px 0 30px rgba(0,0,0,.18)}
+.drawer.open .drawer-bg{opacity:1}.drawer.open .drawer-panel{transform:none}
+@media (prefers-reduced-motion: reduce){.drawer-bg,.drawer-panel{transition:none}}
+.dr-head{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.dr-head .logo{font-size:19px;margin:0}
+.icon-x{border:0;background:none;font-size:18px;width:36px;height:36px;border-radius:9px;cursor:pointer;color:var(--ink-2)}
+.icon-x:hover{background:var(--surface-2)}
+.dr-t{font-size:12px;font-weight:700;color:var(--ink-3);padding:14px 10px 4px}
+.dr-sec{display:flex;flex-direction:column}
+.dr-i{display:flex;align-items:center;gap:12px;border:0;background:none;text-align:left;padding:11px 10px;border-radius:10px;cursor:pointer;font-weight:500;color:var(--ink)}
+.dr-i svg{color:var(--ink-2);flex:none}
+.dr-i:hover{background:var(--surface-2)}
+.dr-i[aria-current="page"]{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.dr-i[aria-current="page"] svg{color:var(--brand)}
+.dr-foot{font-size:12px;color:var(--ink-3);padding:16px 10px 0;margin:0}
+body.is-locked .top,body.is-locked main,body.is-locked .fab-wrap{visibility:hidden}
+.lock{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.lock-in{width:100%;max-width:320px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.lock-form{display:flex;gap:8px;width:100%;margin:4px 0 14px}
+.lock-form input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px;font-size:16px}
+.lock-form.shake{animation:shake .35s}
+.lock-bio{width:100%;justify-content:center;padding:12px}
+.lock-bio svg,.setup-form .btn svg{width:22px;height:22px}
+.setup .lock-msg{max-width:34ch}
+.setup-form{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;margin-top:4px}
+.setup-form label,.setup-form .lbl{font-size:13px;font-weight:600;color:var(--ink-2);margin-top:6px}
+.setup-form input{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:11px 13px;font-size:16px}
+.setup-form .seg{width:100%}.setup-form .seg button{flex:1}
+.setup-form .btn{justify-content:center;padding:12px;margin-top:6px}
+.setup-form .lock-msg{margin:2px 0;min-height:0;text-align:left}
+.setup-note{font-size:12px;color:var(--ink-3);margin-top:16px;max-width:36ch}
+.auth-tabs{width:100%;margin:6px 0 4px}.auth-tabs button{flex:1}
+.or{font-size:13px;color:var(--ink-3);margin:12px 0 4px}
+.lock-link.muted-link{color:var(--ink-3);font-weight:500;margin-top:4px}
+.lock-mark{width:64px;height:64px;border-radius:18px;background:#1D3F6E;display:flex;align-items:center;justify-content:center}
+.lock-mark svg{width:36px;height:36px}
+.lock h1{font-size:24px;letter-spacing:-.02em;margin:14px 0 4px}
+.lock-msg{color:var(--ink-2);margin:6px 0 16px;min-height:1.5em}
+.lock-msg.bad{color:var(--out)}
+.dots{display:flex;gap:14px;margin-bottom:26px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink-3)}
+.dots i.on{background:var(--brand);border-color:var(--brand)}
+.dots.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media (prefers-reduced-motion: reduce){.dots.shake{animation:none}}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px 22px;justify-content:center}
+.key{width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:26px;font-weight:500;cursor:pointer;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.key:active{background:var(--surface-2)}
+.key-ic{border-color:transparent;background:none;color:var(--brand)}
+.lock-link{margin-top:22px;border:0;background:none;color:var(--brand);font-weight:600;cursor:pointer;padding:8px}
+.sec-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.sec-row b{display:block}.sec-row small{color:var(--ink-3);font-size:13px}
+.sec-act{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:600px){.desk-only{display:none}}
+.field input:not([type=checkbox]):not([type=radio]),.field select{width:100%;min-width:0}
+.field-row>.field{min-width:0}
+.summary b{white-space:nowrap}
+@media(max-width:420px){.field-row.stack-sm{grid-template-columns:1fr}}
+.bk{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;background:var(--brand-soft);color:var(--brand);font-size:10px;font-weight:800;letter-spacing:-.02em;flex:none;vertical-align:middle}
+.bk-lg{width:38px;height:38px;border-radius:11px;font-size:13px}
+.bk-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;margin-bottom:2px}
+.bk-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px 5px 6px;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.bk-chip[data-bank=""]{padding-left:12px}
+.bk-chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.bk-chip[aria-pressed="true"] .bk{background:var(--brand-ink);color:var(--brand)}
+.bk-list{display:flex;flex-direction:column;margin-top:10px}
+.bk-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 4px;text-align:left;cursor:pointer;border-radius:0}
+.bk-row:last-child{border-bottom:0}
+.bk-row:hover{background:var(--surface-2)}
+.bk-main{min-width:0}.bk-main b{display:block}.bk-main small{color:var(--ink-3);font-size:13px}
+.bk-val{font-size:18px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}.bk-val.neg{color:var(--out)}.bk-val small{font-size:12px;color:var(--ink-3);font-weight:500}
+.bal-label .bk{margin-right:4px}
+.tx-acc{display:inline-flex;align-items:center;gap:5px}.tx-acc .bk{width:18px;height:18px;font-size:8px;border-radius:5px}
+.acc-h{display:flex;gap:12px;align-items:center}
+.bk-sel{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.bk-sel select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 6px;font-size:13px;max-width:170px}
+.bk-pick{display:flex;gap:8px;align-items:center}.bk-pick select{flex:1}
+.bk-auto{font-weight:500;color:var(--in);font-size:12px;margin-left:4px}
+.nt-tag{font-size:11px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:1px 7px}
+.cp{display:flex;gap:6px;align-items:flex-start}.cp input,.cp textarea{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:7px 9px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);resize:none}
+.nt-steps{font-size:14px;padding-left:18px}
+.nt-row{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.nt-row:last-child{border-bottom:0}
+.nt-st{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}.nt-st.ok{background:var(--good-soft);color:var(--in)}.nt-st.test{background:var(--brand-soft);color:var(--brand)}
+.nt-msg{min-width:0}.nt-msg small{display:block;color:var(--ink-3);font-size:12px}
+.of-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:10px;font-size:13px;color:var(--ink-3)}
+.lock-link.of-btn{margin:0;padding:2px 0;font-size:14px}
+.of-tag{font-size:11px;font-weight:700;color:var(--in);background:var(--good-soft);border-radius:999px;padding:1px 7px;vertical-align:middle}
+.of-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:center;padding:10px;border-bottom:1px solid var(--line)}.of-row:last-child{border-bottom:0}
+.of-src b{display:block;font-size:14px}.of-src small{color:var(--ink-3);font-size:12px}
+.of-sel{display:flex;flex-direction:column;gap:6px}.of-sel select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px;font-size:13px;width:100%}
+@media(max-width:480px){.of-row{grid-template-columns:1fr}}
+.of-ta{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 11px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.summary b.neg{color:var(--out)}
+.ptr{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translate(-50%,-40px);opacity:0;z-index:40;width:42px;height:42px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center;color:var(--ink-3);pointer-events:none;transition:opacity .15s}
+.ptr.ready{color:var(--brand)}
+.ptr.spin{opacity:1;color:var(--brand);transition:transform .2s}
+.ptr.spin svg{animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.ptr.spin svg{animation:none}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:8px 14px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+
+.toast{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;pointer-events:none;padding:0 12px calc(18px + env(safe-area-inset-bottom,0px));z-index:50}
+.toast div{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.2);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+.toast div.show{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.toast div{transition:none}}
+@media(max-width:600px){
+  .top-in{padding:10px 14px 0}
+  main{padding:16px 14px 50px}
+  .month span{min-width:120px;font-size:14px}
+  .hero{padding:18px}
+  .panel{padding:16px}
+  .cat-row{grid-template-columns:minmax(90px,120px) 1fr auto}
+  .status{flex-basis:100%;order:5}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <button class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="logo" aria-label="Âncora Finances"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.6" r="2" stroke="#E3A857"/><path d="M12 6.8V21M8 10h8M4.8 14.2A7.2 7.2 0 0 0 19.2 14.2M3.6 16.4l1.2-2.6 2.6 1M20.4 16.4l-1.2-2.6-2.6 1" stroke="#F2EEE4"/></svg></span><span>Âncora <span class="logo-sub">Finances</span></span></div>
+    <div class="month" id="month"></div>
+    <button class="btn" id="btnInstall" hidden>Instalar app</button>
+    <button class="btn primary desk-only" id="btnImport">Importar extrato</button>
+    <div class="status" id="status" aria-live="polite"></div>
+    <nav class="tabs" id="tabs" aria-label="Seções"></nav>
+  </div>
+</header>
+<div class="drawer" id="drawer" hidden><div class="drawer-bg" id="drawerBg"></div><aside class="drawer-panel" id="drawerPanel" role="dialog" aria-modal="true" aria-label="Menu"></aside></div>
+<div class="lock" id="lock" hidden></div>
+<main id="app"><p class="muted">Carregando…</p></main>
+<input type="file" id="file" multiple accept=".ofx,.qfx,.csv,.txt,.pdf,application/pdf,.xlsx,.xls,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+<input type="file" id="bkFile" accept=".json,application/json" hidden>
+<dialog id="dlg"></dialog>
+<div class="fab-wrap" id="fabWrap" hidden><button class="fab" id="fab" aria-label="Adicionar lançamento" title="Adicionar lançamento">+</button></div>
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div>
+<div class="toast" aria-live="polite"><div id="toast"></div></div>
+
+<script>
+/* ---------- Categorias (cores inspiradas nas cédulas do Real) ---------- */
+const CATS = [
+  {id:'alimentacao', name:'Alimentação', color:'#C46A2A', kind:'gasto'},
+  {id:'mercado', name:'Mercado', color:'#5E7F2F', kind:'gasto'},
+  {id:'transporte', name:'Transporte', color:'#2A5B9C', kind:'gasto'},
+  {id:'moradia', name:'Moradia', color:'#8A7A62', kind:'gasto'},
+  {id:'contas', name:'Contas da casa', color:'#4E7A9B', kind:'gasto'},
+  {id:'saude', name:'Saúde', color:'#3C8C7A', kind:'gasto'},
+  {id:'lazer', name:'Lazer', color:'#7B4E9B', kind:'gasto'},
+  {id:'assinaturas', name:'Assinaturas', color:'#A64870', kind:'gasto'},
+  {id:'compras', name:'Compras', color:'#B5452F', kind:'gasto'},
+  {id:'educacao', name:'Educação', color:'#C9962B', kind:'gasto'},
+  {id:'viagem', name:'Viagem', color:'#2F7D96', kind:'gasto'},
+  {id:'pix', name:'Pix e transferências', color:'#6E6A86', kind:'gasto'},
+  {id:'outros', name:'Outros gastos', color:'#8C8C84', kind:'gasto'},
+  {id:'renda', name:'Salário e renda', color:'#2E7D5B', kind:'entrada'},
+  {id:'entradas', name:'Outras entradas', color:'#5A9E7C', kind:'entrada'},
+  {id:'investimentos', name:'Investimentos', color:'#3B4A5C', kind:'neutro'},
+  {id:'fatura', name:'Pagamento de fatura', color:'#9AA0A6', kind:'neutro'},
+  {id:'interna', name:'Entre minhas contas', color:'#9AA0A6', kind:'neutro'},
+];
+const CAT = Object.fromEntries(CATS.map(c=>[c.id,c]));
+const EXP_CATS = CATS.filter(c=>c.kind==='gasto');
+
+const KW_NEUTRAL = [
+  ['fatura',[' pagamento de fatura',' pagamento fatura',' pgto fatura',' pag fatura',' pagamento recebido',' fatura cartao',' pagto cartao',' pag cartao']],
+  ['interna',[' reserva por',' dinheiro reservado',' caixinha',' cofrinho',' transferencia entre contas',' mesma titularidade',' entre contas',' transf mesma tit']],
+  ['investimentos',[' aplicacao',' resgate',' cdb',' rdb ',' tesouro direto',' investimento',' corretora',' lci ',' lca ',' poupanca']],
+];
+const KW_INCOME = [['renda',[' salario',' folha de pagamento',' proventos',' remuneracao',' pro labore',' prolabore',' pagto salario']]];
+const KW_EXP = [
+  ['assinaturas',[' netflix',' spotify',' disney',' hbo',' prime video',' amazon prime',' youtube premium',' youtube',' apple com',' icloud',' google one',' deezer',' globoplay',' paramount',' chatgpt',' openai',' anthropic',' claude ai',' adobe',' crunchyroll']],
+  ['alimentacao',[' alimentacao',' ifood',' rappi',' restaurante',' lanchonete',' padaria',' burger',' mcdonald',' pizza',' cafe ',' cafeteria',' starbucks',' outback',' habib',' subway',' sushi',' churrascaria',' bar ',' bk ',' delivery',' ze delivery',' sorveteria',' acai']],
+  ['mercado',[' supermercado',' mercado ',' mercadinho',' carrefour',' pao de acucar',' assai',' atacadao',' atacadista',' hortifruti',' zaffari',' guanabara',' sonda',' st marche',' oba ',' mambo',' dia brasil',' sams club',' quitanda']],
+  ['transporte',[' gasolina',' seguro moto',' seguro auto',' seguro do carro',' ipva',' uber',' 99 ',' 99app',' 99pop',' 99 pop',' cabify',' posto',' shell',' ipiranga',' petrobras',' br mania',' combustivel',' estacionamento',' sem parar',' conectcar',' veloe',' metro ',' onibus',' bilhete unico',' cptm',' pedagio',' localiza',' movida']],
+  ['moradia',[' terreno',' garagem',' aluguel',' condominio',' iptu',' quintoandar',' quinto andar',' imobiliaria']],
+  ['contas',[' celular',' conta de agua',' contador',' enel',' light ',' cemig',' copel',' sabesp',' celpe',' coelba',' cpfl',' energia',' saneamento',' vivo',' claro',' tim ',' net virtua',' internet',' comgas',' naturgy',' conta de agua',' conta de luz',' oi fibra']],
+  ['saude',[' convenio',' plano de saude',' farmacia',' drogaria',' droga raia',' drogasil',' raia ',' pague menos',' panvel',' unimed',' amil',' hapvida',' sulamerica',' bradesco saude',' laboratorio',' hospital',' clinica',' consulta',' dentista',' odonto',' academia',' smart fit',' smartfit',' gympass',' wellhub']],
+  ['lazer',[' cinema',' cinemark',' ingresso',' sympla',' eventim',' steam',' playstation',' xbox',' nintendo',' show ',' parque',' teatro',' museu']],
+  ['viagem',[' hotel',' airbnb',' booking',' latam',' gol linhas',' azul linhas',' decolar',' 123milhas',' hoteis',' pousada',' passagem']],
+  ['educacao',[' escola',' faculdade',' universidade',' curso',' udemy',' alura',' coursera',' livraria',' mensalidade escolar',' colegio']],
+  ['compras',[' amazon',' mercado livre',' mercadolivre',' magalu',' magazine luiza',' americanas',' shopee',' shein',' aliexpress',' renner',' riachuelo',' c&a',' zara',' centauro',' netshoes',' kabum',' casas bahia',' leroy merlin',' ikea',' tok&stok',' decathlon']],
+];
+
+/* ---------- Utilidades ---------- */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BRL = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const money = v=>BRL.format(v||0).replace(/\u00a0/g,' ');
+const money0 = v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(v||0).replace(/\u00a0/g,' ');
+const pad = n=>String(n).padStart(2,'0');
+const round2 = v=>Math.round(v*100)/100;
+const norm = s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const uid = ()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const monthOf = d=>d.slice(0,7);
+function todayISO(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function addMonths(m,n){let [y,mo]=m.split('-').map(Number);mo+=n;while(mo>12){mo-=12;y++}while(mo<1){mo+=12;y--}return y+'-'+pad(mo)}
+function daysIn(m){const [y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()}
+function monthLabel(m,short){const [y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1,1);
+  if(short)return d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
+  const s=d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)}
+function dayLabel(iso){const [y,m,d]=iso.split('-').map(Number);const s=new Date(y,m-1,d).toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'});return s.replace(/\./g,'')}
+function fmtDate(iso){if(!iso)return'';const [y,m,d]=iso.split('-');return d+'/'+m+'/'+y}
+function pct(v){return (v*100).toFixed(0)+'%'}
+
+const STOP = new Set(['compra','compras','pagamento','pag','pgto','pagto','cartao','debito','credito','parcela','de','do','da','no','na','em','com','pix','enviado','enviada','recebido','recebida','transferencia','ted','doc','elo','visa','master','mastercard','ltda','me','sa','br','bra','sao','paulo','rio','janeiro','brasil','www','com','compra no debito']);
+function merchantKey(desc){
+  const w=norm(desc).replace(/[^a-z& ]+/g,' ').split(/\s+/).filter(x=>x.length>1&&!STOP.has(x));
+  return w.slice(0,3).join(' ')||norm(desc).trim();
+}
+function cleanName(desc){
+  let s=String(desc||'').replace(/\s+/g,' ').trim();
+  if(s===s.toUpperCase()) s=s.toLowerCase().replace(/(^|[\s*\-\/])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase());
+  return s.length>46?s.slice(0,44)+'…':s;
+}
+function categorize(desc,amt){
+  const k=merchantKey(desc); if(S.rules[k]&&CAT[S.rules[k]]) return S.rules[k];
+  const n=' '+norm(desc).replace(/[^a-z0-9& ]+/g,' ').replace(/\s+/g,' ')+' ';
+  for(const [c,ws] of KW_NEUTRAL) if(ws.some(w=>n.includes(w))) return c;
+  if(amt<0&&/ saque/.test(n)&&S.accounts.some(a=>a.type==='dinheiro')) return 'interna';
+  if(amt>0){
+    for(const [c,ws] of KW_INCOME) if(ws.some(w=>n.includes(w))) return c;
+    if(/ estorno| reembolso| devolucao| cashback/.test(n)){for(const [c,ws] of KW_EXP) if(ws.some(w=>n.includes(w))) return c;return 'outros'}
+    return 'entradas';
+  }
+  for(const [c,ws] of KW_EXP) if(ws.some(w=>n.includes(w))) return c;
+  if(/ pix | ted | doc | transf/.test(n)) return 'pix';
+  return 'outros';
+}
+
+/* ---------- Estado ---------- */
+let S = {accounts:[],tx:[],budgets:{},rules:{},fixed:[]};
+const view = {bank:'',tab:'resumo',month:null,q:'',fAcc:'',fCat:'',aiText:'',aiBusy:false,aiErr:'',aiMonth:null};
+const caps = {sample:null};
+const store = {mode:'local',db:null,uid:null,last:{},timer:null,saving:false,again:false,status:''};
+const LS_KEY='caixa:v1';
+
+function loadLocal(){try{const r=localStorage.getItem(LS_KEY);if(!r)return null;const d=JSON.parse(r);if(d&&Array.isArray(d.tx))return d}catch(e){}return null}
+function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));return true}catch(e){setStatus('error');return false}}
+function hasData(){return S.tx.length>0||S.accounts.length>0||(S.fixed||[]).length>0}
+
+function setStatus(s){
+  store.status=s;
+  const m={loading:'Carregando seus dados…',saving:'Sincronizando…',synced:'Sincronizado com a sua conta',offline:'Sem internet: salvo no aparelho, sincroniza depois',local:'Salvo só neste aparelho',error:'Não foi possível sincronizar agora. As alterações ficam guardadas e serão enviadas depois.'};
+  $('#status').textContent=m[s]||'';
+}
+function persist(){clearTimeout(store.timer);store.timer=setTimeout(flush,500);if(FB.mode==='cloud'&&FB.user)setStatus('saving')}
+async function flush(){
+  store.timer=null;
+  if(FB.mode!=='cloud'||!FB.user||!FB.col){if(saveLocal())setStatus('local');return}
+  const writes=[];const meta=JSON.stringify(metaOf(S));
+  if(meta!==FB.last.meta){writes.push(['set','meta',JSON.parse(meta)]);FB.last.meta=meta}
+  const groups={};for(const t of S.tx){const k='tx-'+monthOf(t.date);(groups[k]||(groups[k]=[])).push(t)}
+  for(const [k,items] of Object.entries(groups)){const j=JSON.stringify(items);if(FB.last[k]!==j){writes.push(['set',k,{items:JSON.parse(j)}]);FB.last[k]=j;if(j.length>900000)toast('Um mês tem lançamentos demais para sincronizar. Fale com o suporte do app.')}}
+  for(const k of Object.keys(FB.last)){if(k.startsWith('tx-')&&!groups[k]){writes.push(['del',k]);delete FB.last[k]}}
+  if(!writes.length){setStatus(navigator.onLine?'synced':'offline');return}
+  setStatus(navigator.onLine?'saving':'offline');
+  try{
+    for(let i=0;i<writes.length;i+=400){const bt=FB.db.batch();for(const w of writes.slice(i,i+400)){if(w[0]==='set')bt.set(FB.col.doc(w[1]),w[2]);else bt.delete(FB.col.doc(w[1]))}await bt.commit()}
+    setStatus('synced');
+  }catch(e){console.error(e);setStatus('error')}
+}
+function migrateBanks(){let m=false;for(const a of S.accounts){if(!a.bank&&a.type!=='dinheiro'){const b=BANKS.find(b=>b.re.test(norm(a.name)));if(b){a.bank=b.id;m=true}}}return m}
+async function initStore(){
+  const local=loadLocal(); if(local){S={accounts:[],budgets:{},rules:{},fixed:[],...local}}
+  let mig=false;for(const a of S.accounts){if(!a.bank&&a.type!=='dinheiro'){const b=BANKS.find(b=>b.re.test(norm(a.name)));if(b){a.bank=b.id;mig=true}}}if(mig)saveLocal();
+  setStatus(hasData()?'local':'');
+  pickDefaultMonth(); render();
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+}
+function pickDefaultMonth(){
+  const cur=monthOf(todayISO());
+  if(view.month && S.tx.some(t=>t.date.startsWith(view.month))) return;
+  if(!S.tx.length){view.month=cur;return}
+  const months=[...new Set(S.tx.map(t=>monthOf(t.date)))].sort();
+  let m=months.includes(cur)?cur:months[months.length-1];
+  const nCur=S.tx.filter(t=>t.date.startsWith(m)&&t.amt<0).length;
+  if(nCur<8&&months.includes(addMonths(m,-1))) m=addMonths(m,-1);
+  view.month=m;
+}
+
+/* ---------- Cálculos ---------- */
+function monthStats(m){
+  const txs=S.tx.filter(t=>t.date.startsWith(m));
+  let income=0,expense=0;const byCat={},byMerchant={};
+  for(const t of txs){const k=CAT[t.cat]?.kind||'gasto';
+    if(k==='entrada') income+=t.amt;
+    else if(k==='gasto'){const v=-t.amt;expense+=v;byCat[t.cat]=(byCat[t.cat]||0)+v;
+      if(v>0){const mk=merchantKey(t.desc);const o=byMerchant[mk]||(byMerchant[mk]={name:cleanName(t.desc),total:0,n:0,cat:t.cat});o.total+=v;o.n++}}
+  }
+  return {m,txs,income,expense,net:income-expense,byCat,byMerchant};
+}
+function accBalance(a,upto){
+  let sum=a.anchorDate?a.anchorAmt:(a.initial||0);
+  for(const t of S.tx){if(t.acc!==a.id)continue;
+    if(a.anchorDate){
+      if(!upto){if(t.date>a.anchorDate||(a.anchorAt&&t.at&&t.date===a.anchorDate&&t.at>a.anchorAt))sum+=t.amt}
+      else{if(t.date>a.anchorDate&&t.date<=upto)sum+=t.amt;else if(t.date<=a.anchorDate&&t.date>upto)sum-=t.amt}
+    } else if(!upto||t.date<=upto) sum+=t.amt;
+  }
+  return round2(sum);
+}
+const bankAccs=()=>S.accounts.filter(a=>a.type!=='cartao');
+const cardAccs=()=>S.accounts.filter(a=>a.type==='cartao');
+const totalBank=upto=>bankAccs().reduce((s,a)=>s+accBalance(a,upto),0);
+function avgPrev(m,n=3){
+  const st=[];for(let i=1;i<=n;i++){const s=monthStats(addMonths(m,-i));if(s.txs.length)st.push(s)}
+  const byCat={};let exp=0,inc=0;
+  for(const s of st){exp+=s.expense;inc+=s.income;for(const [c,v] of Object.entries(s.byCat))byCat[c]=(byCat[c]||0)+v}
+  const k=st.length||1;for(const c in byCat)byCat[c]/=k;
+  return {n:st.length,expense:exp/k,income:inc/k,byCat};
+}
+function recurring(m){
+  const months=[m,addMonths(m,-1),addMonths(m,-2)];const map={};
+  for(const t of S.tx){if(t.amt>=0||CAT[t.cat]?.kind!=='gasto')continue;const mo=monthOf(t.date);if(!months.includes(mo))continue;
+    const k=merchantKey(t.desc);const o=map[k]||(map[k]={name:cleanName(t.desc),cat:t.cat,months:{}});(o.months[mo]||(o.months[mo]=[])).push(-t.amt)}
+  const out=[];
+  for(const o of Object.values(map)){const ms=Object.keys(o.months);if(ms.length<2)continue;
+    if(ms.some(x=>o.months[x].length>2))continue;
+    const vals=ms.map(x=>o.months[x].reduce((a,b)=>a+b,0)).sort((a,b)=>a-b);const med=vals[Math.floor(vals.length/2)];
+    if(vals.every(v=>Math.abs(v-med)<=Math.max(5,med*.2))){const last=ms.sort().pop();out.push({name:o.name,cat:o.cat,amount:o.months[last].reduce((a,b)=>a+b,0)})}}
+  return out.sort((a,b)=>b.amount-a.amount);
+}
+function insights(m){
+  const cur=monthStats(m),avg=avgPrev(m),out=[];
+  const today=todayISO(),isCur=m===monthOf(today);
+  if(!cur.txs.length) return out;
+  if(cur.income>0){const r=cur.net/cur.income;
+    if(r>=.2) out.push({tone:'bom',t:`Você guardou ${pct(r)} do que entrou`,p:`Sobraram ${money(cur.net)} neste mês. Acima de 20% é um ritmo saudável para formar reserva.`});
+    else if(r>=0) out.push({tone:'atencao',t:`Sobrou ${pct(r)} do que entrou`,p:`Ficaram ${money(cur.net)} no mês. Mirar em 20% (${money(cur.income*.2)}) ajuda a formar uma reserva.`});
+    else out.push({tone:'ruim',t:`Você gastou ${money(-cur.net)} a mais do que recebeu`,p:`As saídas superaram as entradas neste mês. Veja abaixo quais categorias mais pesaram.`});
+  }
+  if(isCur){const day=Number(today.slice(8)),dm=daysIn(m);
+    if(day<dm&&day>=5&&cur.expense>0){const proj=cur.expense/day*dm;
+      const cmp=avg.n?` A média dos últimos meses é ${money(avg.expense)}.`:'';
+      out.push({tone:avg.n&&proj>avg.expense*1.1?'atencao':'neutro',t:`No ritmo atual, o mês fecha com ${money(proj)} em gastos`,p:`Até hoje foram ${money(cur.expense)} em ${day} dias.${cmp}`})}}
+  if(avg.n){
+    const diffs=EXP_CATS.map(c=>{const v=cur.byCat[c.id]||0,a=avg.byCat[c.id]||0;return {c,v,a,d:v-a}});
+    const ups=diffs.filter(x=>x.a>=40&&x.d>=60&&x.d/x.a>=.25).sort((a,b)=>b.d-a.d).slice(0,2);
+    for(const x of ups) out.push({tone:'atencao',t:`${x.c.name}: ${money(x.v)}, ${pct(x.d/x.a)} acima da média`,p:`Nos ${avg.n} meses anteriores você gastou em média ${money(x.a)} aqui. Diferença de ${money(x.d)}.`});
+    const down=diffs.filter(x=>x.a>=60&&-x.d>=60&&-x.d/x.a>=.25&&!isCur).sort((a,b)=>a.d-b.d)[0];
+    if(down) out.push({tone:'bom',t:`${down.c.name} caiu ${pct(-down.d/down.a)}`,p:`Foram ${money(down.v)} contra a média de ${money(down.a)}. Economia de ${money(-down.d)}.`});
+  }
+  const over=EXP_CATS.filter(c=>S.budgets[c.id]>0&&(cur.byCat[c.id]||0)>S.budgets[c.id]);
+  if(over.length) out.push({tone:'ruim',t:`Orçamento estourado em ${over.length===1?over[0].name:over.length+' categorias'}`,p:over.map(c=>`${c.name}: ${money(cur.byCat[c.id])} de ${money(S.budgets[c.id])}`).join(' · ')});
+  const rec=recurring(m).filter(r=>r.cat==='assinaturas');
+  if(rec.length){const tot=rec.reduce((s,r)=>s+r.amount,0);out.push({tone:'neutro',t:`${rec.length} assinatura${rec.length>1?'s':''} somam ${money(tot)} por mês`,p:`Equivale a ${money(tot*12)} por ano. Vale revisar se todas ainda são usadas.`})}
+  const big=cur.txs.filter(t=>t.amt<0&&CAT[t.cat]?.kind==='gasto').sort((a,b)=>a.amt-b.amt)[0];
+  if(big&&cur.expense>0&&-big.amt/cur.expense>.15&&big.cat!=='moradia') out.push({tone:'neutro',t:`Maior gasto do mês: ${cleanName(big.desc)}`,p:`${money(-big.amt)} em ${fmtDate(big.date)}, ${pct(-big.amt/cur.expense)} de tudo o que saiu.`});
+  return out;
+}
+
+/* ---------- Gráficos ---------- */
+function trendSVG(m){
+  const months=[...Array(6)].map((_,i)=>addMonths(m,i-5)),st=months.map(monthStats);
+  const W=560,H=210,pl=6,pr=6,pt=12,pb=30,ih=H-pt-pb;
+  const max=Math.max(1,...st.map(s=>Math.max(s.income,s.expense)));
+  const gw=(W-pl-pr)/6,bw=Math.min(24,gw*.3);let g='';
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${pt+ih}" y2="${pt+ih}" stroke="var(--line)"/>`;
+  st.forEach((s,i)=>{const cx=pl+i*gw+gw/2;const hi=s.income/max*ih,he=s.expense/max*ih;
+    g+=`<rect x="${cx-bw-2}" y="${pt+ih-hi}" width="${bw}" height="${hi}" rx="3" fill="var(--in)"><title>${monthLabel(s.m)} · entradas ${money(s.income)}</title></rect>`;
+    g+=`<rect x="${cx+2}" y="${pt+ih-he}" width="${bw}" height="${he}" rx="3" fill="var(--out)"><title>${monthLabel(s.m)} · gastos ${money(s.expense)}</title></rect>`;
+    g+=`<text x="${cx}" y="${H-10}" text-anchor="middle" style="${s.m===m?'fill:var(--ink);font-weight:700':''}">${monthLabel(s.m,true)}</text>`});
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e gastos dos últimos 6 meses">${g}</svg>`;
+}
+function balanceSVG(m){
+  if(!bankAccs().length) return `<p class="muted">Adicione uma conta corrente ou poupança para ver a evolução do saldo.</p>`;
+  const today=todayISO();const last=m===monthOf(today)?Number(today.slice(8)):daysIn(m);
+  if(m>monthOf(today)) return `<p class="muted">Este mês ainda não começou.</p>`;
+  const vals=[];for(let d=1;d<=last;d++)vals.push(totalBank(m+'-'+pad(d)));
+  const W=560,H=210,pl=6,pr=6,pt=18,pb=30,ih=H-pt-pb;
+  let min=Math.min(...vals),max=Math.max(...vals);if(min>0)min=Math.min(min,max*.6);if(max===min){max+=1;min-=1}
+  const dm=daysIn(m),x=i=>pl+(i/(dm-1||1))*(W-pl-pr),y=v=>pt+ih-(v-min)/(max-min)*ih;
+  const pts=vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  let g='';
+  if(min<0&&max>0)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="var(--out)" stroke-dasharray="4 4" opacity=".6"/>`;
+  g+=`<path d="M${x(0)},${pt+ih} L${pts.join(' L')} L${x(vals.length-1)},${pt+ih} Z" fill="var(--brand)" opacity=".12"/>`;
+  g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const lo=vals.indexOf(Math.min(...vals));
+  g+=`<circle cx="${x(lo)}" cy="${y(vals[lo])}" r="4" fill="var(--surface)" stroke="var(--brand)" stroke-width="2"><title>Menor saldo: ${money(vals[lo])}</title></circle>`;
+  g+=`<circle cx="${x(vals.length-1)}" cy="${y(vals[vals.length-1])}" r="4.5" fill="var(--brand)"/>`;
+  const lx=Math.min(x(lo),W-90);
+  g+=`<text x="${Math.max(lx,4)}" y="${Math.min(y(vals[lo])+18,H-34)}" style="fill:var(--ink-2)">mín. ${money0(vals[lo])}</text>`;
+  [1,10,20,dm].forEach(d=>g+=`<text x="${x(d-1)}" y="${H-10}" text-anchor="${d===1?'start':d===dm?'end':'middle'}">${d}</text>`);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo dia a dia no mês">${g}</svg>`;
+}
+
+/* ---------- Renderização ---------- */
+function renderTop(){
+  const months=S.tx.map(t=>monthOf(t.date)).sort();const cur=monthOf(todayISO());
+  const maxM=months.length&&months[months.length-1]>cur?months[months.length-1]:cur;
+  $('#month').innerHTML=`<button id="mPrev" aria-label="Mês anterior">‹</button><span>${monthLabel(view.month)}</span><button id="mNext" aria-label="Próximo mês" ${view.month>=maxM?'disabled':''}>›</button>`;
+  $('#mPrev').onclick=()=>{view.month=addMonths(view.month,-1);render()};
+  $('#mNext').onclick=()=>{view.month=addMonths(view.month,1);render()};
+  const tabs=[['resumo','Resumo'],['tx','Transações'],['fixas','Contas fixas'],['orc','Orçamento'],['contas','Bancos e importação']];
+  $('#tabs').innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" ${view.tab===k?'aria-current="page"':''}>${l}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{view.tab=b.dataset.tab;render();window.scrollTo(0,0)});
+}
+function render(){
+  renderTop();
+  $('#fabWrap').hidden=!hasData();
+  const app=$('#app');
+  if(!S.tx.length&&!S.accounts.length&&!(S.fixed||[]).length&&view.tab!=='contas'&&view.tab!=='fixas'){app.innerHTML=emptyHTML();bindEmpty();return}
+  if(view.bank&&!S.accounts.some(a=>bankKey(a)===view.bank))view.bank='';
+  if(view.tab==='resumo'){app.innerHTML=bankChipsHTML()+withScope(resumoHTML);bindResumo();bindBankChips()}
+  else if(view.tab==='tx'){app.innerHTML=bankChipsHTML()+withScope(txHTML);bindTx();bindBankChips()}
+  else if(view.tab==='orc'){app.innerHTML=orcHTML();bindOrc()}
+  else if(view.tab==='fixas'){app.innerHTML=fixasHTML();bindFixas()}
+  else {app.innerHTML=contasHTML();bindContas()}
+}
+function emptyHTML(){
+  return `<section class="empty">
+    <h1>Traga o extrato do seu banco e veja para onde vai o seu dinheiro.</h1>
+    <p>Importe o arquivo PDF, OFX ou CSV que o app ou o internet banking do seu banco exporta. O Âncora organiza os lançamentos por categoria, calcula o saldo e aponta o que mudou de um mês para o outro.</p>
+    <div class="row"><button class="btn primary" id="eImport">Importar extrato</button><button class="btn" id="eDemo">Explorar com dados de exemplo</button><button class="btn" id="eManual">Adicionar lançamento à mão</button><button class="btn" id="eFix">Cadastrar contas fixas</button></div>
+    <p class="notes">Dica: no app do banco, use Compartilhar e escolha o Âncora para importar sem salvar o arquivo. Os arquivos são lidos aqui mesmo, no seu celular. Suas senhas do banco nunca passam pelo Âncora.</p>
+  </section>`;
+}
+function bindEmpty(){const ef=$('#eFix');if(ef)ef.onclick=()=>{view.tab='fixas';render()};$('#eImport').onclick=pickFile;$('#eDemo').onclick=loadDemo;$('#eManual').onclick=()=>openTxDialog()}
+
+const PEN='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+function resumoHTML(){
+  const m=view.month,st=monthStats(m),avg=avgPrev(m);
+  const banks=bankAccs(),cards=cardAccs();const bal=totalBank(null);
+  const cats=EXP_CATS.map(c=>({c,v:st.byCat[c.id]||0})).filter(x=>x.v>0.004).sort((a,b)=>b.v-a.v);
+  const maxCat=Math.max(1,...cats.map(x=>Math.max(x.v,S.budgets[x.c.id]||0)));
+  const total=Math.max(st.income,st.expense,1);
+  const strip=cats.map(x=>`<i style="background:${x.c.color};width:${x.v/total*100}%" title="${esc(x.c.name)}: ${money(x.v)}"></i>`).join('');
+  const ins=insights(m);
+  const top=Object.values(st.byMerchant).sort((a,b)=>b.total-a.total).slice(0,6);
+  const rec=recurring(m).slice(0,6);
+  const demo=S.accounts.some(a=>a.demo);
+  const scoped=!!view.bank,gname=scoped?groupInfo(view.bank).n:'';
+  return `
+  ${staleHTML()}
+  ${fxResumoHTML()}
+  ${demo?`<div class="in-item atencao" style="margin-bottom:16px"><strong>Você está vendo dados de exemplo</strong><p>Quando quiser usar com seus dados, <button class="btn small" id="rmDemo">remova o exemplo</button> e importe o extrato do seu banco.</p></div>`:''}
+  <section class="hero">
+    <div>
+      <div class="bal-label">${scoped?`${badge(view.bank)} Saldo no ${esc(gname)} hoje`:'Saldo em contas hoje'}</div>
+      <div class="bal num ${bal<0?'neg':''}">${banks.length?money(bal):'—'}</div>
+      <div class="accs">${banks.map(a=>`<button class="chip chip-btn" data-adj="${a.id}" title="Corrigir saldo de ${esc(a.name)}">${esc(a.name)} <b class="num">${money(accBalance(a))}</b>${PEN}</button>`).join('')}
+      ${cards.map(a=>{const b=accBalance(a);return `<button class="chip chip-btn" data-adj="${a.id}" title="Corrigir fatura de ${esc(a.name)}">${esc(a.name)} <b class="num">${b<0?'fatura '+money(-b):money(b)}</b>${PEN}</button>`}).join('')}</div>
+      ${ofHeroLine()}
+    </div>
+    <div>
+      <div class="flow-nums num">
+        <div><small>Entrou em ${monthLabel(m,true)}</small><strong style="color:var(--in)">${money(st.income)}</strong></div>
+        <div><small>Saiu</small><strong style="color:var(--out)">${money(st.expense)}</strong></div>
+        <div><small>${st.net>=0?'Sobrou':'Faltou'}</small><strong>${money(Math.abs(st.net))}</strong></div>
+      </div>
+      <div class="strip" aria-hidden="true">
+        <div class="strip-row"><i style="background:var(--in);width:${st.income/total*100}%"></i></div>
+        <div class="strip-row">${strip||''}</div>
+        <div class="strip-cap"><span>Cada faixa colorida é uma categoria de gasto</span><span>${st.income>0?pct(st.expense/st.income)+' da renda':''}</span></div>
+      </div>
+    </div>
+  </section>
+
+  ${scoped?'':bankPanelHTML()}
+  <div class="grid two">
+    <section class="panel">
+      <h2>Gastos por categoria</h2>
+      ${cats.length?`<div class="cats">${cats.map(x=>{const b=S.budgets[x.c.id]||0;const a=avg.byCat[x.c.id]||0;
+        return `<div class="cat-row"><div class="cat-name"><i class="dot" style="background:${x.c.color}"></i><span>${esc(x.c.name)}</span></div>
+        <div class="bar"><i style="width:${x.v/maxCat*100}%;background:${x.c.color}"></i>${b?`<span class="lim" style="left:${b/maxCat*100}%" title="Orçamento ${money(b)}"></span>`:''}</div>
+        <div class="cat-val num">${money(x.v)}<small>${b?`de ${money0(b)}`:avg.n&&a?`média ${money0(a)}`:pct(x.v/(st.expense||1))}</small></div></div>`}).join('')}</div>`
+      :`<p class="muted">Nenhum gasto registrado em ${monthLabel(m).toLowerCase()}.</p>`}
+    </section>
+    <section class="panel">
+      <h2>O que chama atenção</h2>
+      ${ins.length?`<div class="ins">${ins.map(i=>`<div class="in-item ${i.tone}"><strong>${esc(i.t)}</strong><p>${esc(i.p)}</p></div>`).join('')}</div>`:`<p class="muted">Importe mais lançamentos para ver comparações entre meses.</p>`}
+    </section>
+  </div>
+
+  <div class="grid half">
+    <section class="panel">
+      <h2>Últimos 6 meses</h2>
+      <div class="legend"><span><i class="dot" style="background:var(--in)"></i>Entradas</span><span><i class="dot" style="background:var(--out)"></i>Gastos</span></div>
+      ${trendSVG(m)}
+    </section>
+    <section class="panel">
+      <h2>Saldo dia a dia</h2>
+      <div class="legend"><span>Soma das contas corrente e poupança</span></div>
+      ${balanceSVG(m)}
+    </section>
+  </div>
+
+  <div class="grid half">
+    <section class="panel">
+      <h2>Onde você mais gastou</h2>
+      ${top.length?`<div class="list">${top.map(t=>`<div class="li"><div class="l"><i class="dot" style="background:${CAT[t.cat]?.color}"></i><span>${esc(t.name)}</span><span class="muted">${t.n>1?t.n+'×':''}</span></div><b class="num">${money(t.total)}</b></div>`).join('')}</div>`:`<p class="muted">Sem gastos neste mês.</p>`}
+    </section>
+    <section class="panel">
+      <h2>Gastos que se repetem todo mês</h2>
+      ${rec.length?`<div class="list">${rec.map(t=>`<div class="li"><div class="l"><i class="dot" style="background:${CAT[t.cat]?.color}"></i><span>${esc(t.name)}</span></div><b class="num">${money(t.amount)}</b></div>`).join('')}</div>
+      <p class="muted" style="margin:10px 0 0;font-size:13px">Total: ${money(rec.reduce((s,r)=>s+r.amount,0))} por mês</p>`:`<p class="muted">Ainda não há dois meses de histórico para identificar gastos fixos.</p>`}
+    </section>
+  </div>`;
+}
+function daysSince(iso){return Math.floor((Date.parse(todayISO())-Date.parse(iso))/864e5)}
+function staleAccounts(){
+  return S.accounts.filter(a=>a.imported&&!a.demo).map(a=>({a,last:S.tx.filter(t=>t.acc===a.id).map(t=>t.date).sort().pop()}))
+    .filter(x=>x.last&&daysSince(x.last)>30&&(!x.a.lastImport||daysSince(x.a.lastImport)>7));
+}
+function staleHTML(){
+  const st=staleAccounts();if(!st.length)return'';
+  return `<div class="in-item atencao stale" style="margin-bottom:16px"><div><strong>${st.length===1?'Uma conta precisa de extrato novo':st.length+' contas precisam de extrato novo'}</strong><p>${st.map(x=>`${esc(x.a.name)}: último lançamento em ${fmtDate(x.last)}`).join(' · ')}</p></div><button class="btn small" id="staleImp">Importar agora</button></div>`;
+}
+function bindResumo(){
+  const rm=$('#rmDemo');if(rm)rm.onclick=removeDemo;
+  const os=$('#ofSync');if(os)os.onclick=()=>syncBalances({manual:true});
+  document.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>openBalDialog(b.dataset.adj));
+  const ab=$('#adjBal');if(ab)ab.onclick=()=>openBalDialog();
+  const si=$('#staleImp');if(si)si.onclick=pickFile;
+  const gf=$('#goFx');if(gf)gf.onclick=()=>{view.tab='fixas';render();window.scrollTo(0,0)};
+}
+
+/* Transações */
+function catOptions(sel){
+  const g=k=>CATS.filter(c=>c.kind===k).map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join('');
+  return `<optgroup label="Gastos">${g('gasto')}</optgroup><optgroup label="Entradas">${g('entrada')}</optgroup><optgroup label="Não contam como gasto">${g('neutro')}</optgroup>`;
+}
+function txHTML(){
+  const m=view.month,q=norm(view.q).trim();
+  let list=S.tx.filter(t=>t.date.startsWith(m));
+  if(view.fAcc)list=list.filter(t=>t.acc===view.fAcc);
+  if(view.fCat)list=list.filter(t=>t.cat===view.fCat);
+  if(q)list=list.filter(t=>norm(t.desc).includes(q)||norm(CAT[t.cat]?.name).includes(q));
+  list.sort((a,b)=>b.date.localeCompare(a.date)||a.amt-b.amt);
+  const days={};for(const t of list)(days[t.date]||(days[t.date]=[])).push(t);
+  const acc=Object.fromEntries(S.accounts.map(a=>[a.id,a]));
+  const tot=list.reduce((s,t)=>s+t.amt,0);
+  return `<div class="filters">
+    <input type="search" id="fq" placeholder="Buscar descrição ou categoria" value="${esc(view.q)}" aria-label="Buscar">
+    <select id="fAcc" aria-label="Conta"><option value="">Todas as contas</option>${S.accounts.map(a=>`<option value="${a.id}" ${a.id===view.fAcc?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
+    <select id="fCat" aria-label="Categoria"><option value="">Todas as categorias</option>${catOptions(view.fCat).replace(/ selected/g,view.fCat?' selected':'')}</select>
+    <button class="btn" id="addTx">Adicionar lançamento</button>
+  </div>
+  <p class="muted" style="margin:0">${list.length} lançamento${list.length===1?'':'s'} · soma ${money(tot)}. Ao mudar a categoria, o Âncora aplica a mesma escolha aos lançamentos parecidos.</p>
+  ${Object.keys(days).length?Object.entries(days).map(([d,ts])=>`<div class="day"><div class="day-h"><span>${dayLabel(d)}</span><span class="num">${money(ts.reduce((s,t)=>s+t.amt,0))}</span></div>
+    ${ts.map(t=>`<div class="tx" data-id="${t.id}">
+      <div style="min-width:0"><div class="tx-desc" title="${esc(t.desc)}">${esc(cleanName(t.desc))}</div>
+      <div class="tx-meta"><i class="dot" style="background:${CAT[t.cat]?.color||'#999'}"></i><select data-cat aria-label="Categoria">${catOptions(t.cat)}</select>${t.src==='notif'?'<span class="nt-tag">notificação</span>':''}<span class="tx-acc">${acc[t.acc]?badge(bankKey(acc[t.acc])):''}${esc(acc[t.acc]?.name||'Sem conta')}</span></div></div>
+      <div><div class="tx-amt num ${t.amt>0?'pos':''}">${t.amt>0?'+':''}${money(t.amt)}</div><div class="tx-act"><button class="icon-btn" data-del aria-label="Excluir lançamento">Excluir</button></div></div>
+    </div>`).join('')}</div>`).join(''):`<div class="panel" style="margin-top:16px"><p class="muted" style="margin:0">Nenhum lançamento encontrado em ${monthLabel(m).toLowerCase()}.</p></div>`}`;
+}
+function bindTx(){
+  const fq=$('#fq');fq.oninput=()=>{view.q=fq.value;const pos=fq.selectionStart;render();const n=$('#fq');n.focus();n.setSelectionRange(pos,pos)};
+  $('#fAcc').onchange=e=>{view.fAcc=e.target.value;render()};
+  $('#fCat').onchange=e=>{view.fCat=e.target.value;render()};
+  $('#addTx').onclick=()=>openTxDialog();
+  document.querySelectorAll('.tx').forEach(row=>{
+    const id=row.dataset.id;
+    row.querySelector('[data-cat]').onchange=e=>setCategory(id,e.target.value);
+    row.querySelector('[data-del]').onclick=async()=>{const t=S.tx.find(x=>x.id===id);if(t&&await askConfirm('Excluir lançamento',`"${cleanName(t.desc)}" de ${money(t.amt)} em ${fmtDate(t.date)} será excluído.`,'Excluir lançamento',true)){S.tx=S.tx.filter(x=>x.id!==id);persist();render();toast('Lançamento excluído')}};
+  });
+}
+function setCategory(id,cat){
+  const t=S.tx.find(x=>x.id===id);if(!t)return;
+  t.cat=cat;t.man=true;const k=merchantKey(t.desc);let n=0;
+  if(k&&k.length>2){S.rules[k]=cat;for(const o of S.tx){if(o!==t&&!o.man&&merchantKey(o.desc)===k&&o.cat!==cat&&Math.sign(o.amt)===Math.sign(t.amt)){o.cat=cat;n++}}}
+  persist();render();
+  toast(n?`Categoria aplicada a mais ${n} lançamento${n>1?'s':''} parecido${n>1?'s':''}`:'Categoria alterada');
+}
+
+/* Orçamento */
+function orcHTML(){
+  const m=view.month,st=monthStats(m),avg=avgPrev(m);
+  const totB=EXP_CATS.reduce((s,c)=>s+(S.budgets[c.id]||0),0);
+  return `<div class="grid two" style="margin-top:0">
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><h2 style="margin:0">Limites por categoria</h2>${avg.n?`<button class="btn small" id="suggest">Preencher com a média dos últimos meses</button>`:''}</div>
+    <p class="muted" style="margin:0 0 6px;font-size:14px">Defina quanto quer gastar por mês em cada categoria. Deixe em branco para não acompanhar.</p>
+    ${EXP_CATS.map(c=>{const v=st.byCat[c.id]||0,b=S.budgets[c.id]||0,r=b?v/b:0;
+      return `<div class="bud"><div class="cat-name"><i class="dot" style="background:${c.color}"></i><span>${esc(c.name)}</span></div>
+      <div class="bud-bar">${b?`<div class="bar"><i style="width:${Math.min(r,1)*100}%;background:${r>1?'var(--out)':r>.85?'var(--warn)':c.color}"></i></div>`:''}
+      <div class="bud-info num">${money(v)} gastos${b?` · ${r>1?`passou ${money(v-b)}`:`restam ${money(b-v)}`}`:''}${avg.n?` · média ${money0(avg.byCat[c.id]||0)}`:''}</div></div>
+      <input inputmode="decimal" data-b="${c.id}" value="${b?String(b).replace('.',','):''}" placeholder="R$ 0" aria-label="Limite para ${esc(c.name)}"></div>`}).join('')}
+  </section>
+  <section class="panel">
+    <h2>Resumo do orçamento</h2>
+    <div class="summary num">
+      <div><span>Total planejado</span><b>${money(totB)}</b></div>
+      <div><span>Gasto nas categorias com limite</span><b>${money(EXP_CATS.filter(c=>S.budgets[c.id]).reduce((s,c)=>s+(st.byCat[c.id]||0),0))}</b></div>
+      <div><span>Entradas do mês</span><b>${money(st.income)}</b></div>
+      <div><span>Sobra prevista</span><b>${money(st.income-totB)}</b></div>
+    </div>
+    <p class="muted" style="font-size:14px">Uma referência comum é a regra 50-30-20: metade da renda para o essencial (moradia, mercado, contas, transporte, saúde), 30% para o resto e 20% guardado.</p>
+  </section></div>`;
+}
+function bindOrc(){
+  document.querySelectorAll('[data-b]').forEach(inp=>inp.onchange=()=>{const v=parseNum(inp.value);if(isFinite(v)&&v>0)S.budgets[inp.dataset.b]=round2(Math.abs(v));else delete S.budgets[inp.dataset.b];persist();render();toast('Orçamento atualizado')});
+  const s=$('#suggest');if(s)s.onclick=()=>{const avg=avgPrev(view.month);for(const c of EXP_CATS){const a=avg.byCat[c.id]||0;if(a>=10)S.budgets[c.id]=Math.ceil(a/10)*10}persist();render();toast('Limites preenchidos com a média')};
+}
+
+/* Contas */
+const TYPE_NAME={corrente:'Conta corrente',poupanca:'Poupança',cartao:'Cartão de crédito',dinheiro:'Dinheiro (carteira)'};
+function contasHTML(){
+  return `<div class="grid two" style="margin-top:0">
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Suas contas</h2><button class="btn small" id="newAcc">Nova conta</button></div>
+    ${S.accounts.length?S.accounts.map(a=>{const n=S.tx.filter(t=>t.acc===a.id);const last=n.map(t=>t.date).sort().pop();const b=accBalance(a);
+      return `<div class="acc"><div class="acc-h">${badge(bankKey(a),true)}<div><b>${esc(a.name)}</b><div class="muted" style="font-size:13px">${TYPE_NAME[a.type]||''} · ${n.length} lançamentos${last?' · último em '+fmtDate(last):''}${a.pluggyId?' · saldo automático pelo banco':a.anchorDate?' · saldo conferido em '+fmtDate(a.anchorDate):''}</div></div></div>
+      <b class="num" style="color:${b<0?'var(--out)':'inherit'}">${a.type==='cartao'&&b<0?'fatura '+money(-b):money(b)}</b>
+      <div class="acc-act"><label class="bk-sel">Banco <select data-accbank="${a.id}" aria-label="Banco de ${esc(a.name)}">${bankOptions(a.bank)}</select></label><button class="btn small" data-bal="${a.id}">${a.type==='cartao'?'Corrigir fatura atual':'Corrigir saldo atual'}</button><button class="btn small" data-ren="${a.id}">Renomear</button><button class="btn small danger" data-delacc="${a.id}">Excluir conta</button></div></div>`}).join('')
+    :`<p class="muted">Nenhuma conta ainda. Ao importar um extrato, a conta é criada automaticamente.</p>`}
+  </section>
+  <section class="panel">
+    <h2>Como trazer os dados do seu banco</h2>
+    <ol class="steps">
+      <li>No app ou internet banking, abra o <b>extrato</b> da conta ou a <b>fatura</b> do cartão.</li>
+      <li>Procure a opção <b>Exportar</b>, <b>Baixar</b> ou <b>Compartilhar</b> e escolha <b>OFX</b> (Money), <b>CSV</b> (Excel) ou <b>PDF</b>. O OFX é o mais preciso; no PDF você confere os lançamentos antes de importar.</li>
+      <li>Toque em <b>Compartilhar</b> e escolha o <b>Âncora</b> na lista. Ou salve o arquivo e toque em <b>Importar extrato</b> aqui; dá para escolher vários arquivos de uma vez. Lançamentos repetidos são ignorados, então pode importar períodos que se sobrepõem.</li>
+    </ol>
+    <button class="btn primary" id="cImport" style="margin-top:8px">Importar extrato</button>
+    <p class="muted" style="font-size:13px;margin-top:14px">Funciona com a maioria dos bancos brasileiros: Nubank, Itaú, Bradesco, Banco do Brasil, Caixa, Santander, Inter, C6 e outros. O arquivo OFX traz também o saldo, que o Âncora usa para conferir a conta.</p>
+    <h3 style="margin-top:18px">Onde ficam seus dados</h3>
+    <p class="muted" style="font-size:14px;margin-top:0">${FB.user?`Na sua conta (${esc(FB.user.email)}), protegida por e-mail e senha, e sincronizados entre o celular e o computador. A cópia de segurança continua disponível como garantia extra`:'Somente neste aparelho, sem enviar nada para servidores. Se desinstalar o app ou limpar os dados do navegador, eles serão apagados, então baixe uma cópia de segurança de vez em quando'}${S.lastBackup?` (a última foi em ${fmtDate(S.lastBackup)})`:''}.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn small" id="bkOut">Baixar cópia de segurança</button><button class="btn small" id="bkIn">Restaurar cópia</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${S.accounts.some(a=>a.demo)?`<button class="btn small" id="rmDemo2">Remover dados de exemplo</button>`:`<button class="btn small" id="demo2">Carregar dados de exemplo</button>`}<button class="btn small danger" id="wipe">Apagar todos os dados</button></div>
+  </section></div>`;
+}
+function bindContas(){
+  document.querySelectorAll('[data-accbank]').forEach(sel=>sel.onchange=()=>{const a=S.accounts.find(x=>x.id===sel.dataset.accbank);a.bank=sel.value||undefined;if(!a.bank)delete a.bank;persist();render();toast(sel.value?`${a.name}: ${BANK[sel.value].n}`:'Banco removido')});
+  $('#cImport').onclick=pickFile;
+  $('#newAcc').onclick=()=>openAccDialog();
+  $('#bkOut').onclick=exportBackup;
+  $('#bkIn').onclick=()=>{skipLockOnce=true;const f=$('#bkFile');f.value='';f.click()};
+  const d=$('#demo2');if(d)d.onclick=loadDemo;
+  const r=$('#rmDemo2');if(r)r.onclick=removeDemo;
+  $('#wipe').onclick=async()=>{if(await askConfirm('Apagar todos os dados','Todas as contas, lançamentos, contas fixas, orçamentos e regras de categoria serão apagados da sua conta, em todos os aparelhos. Isso não pode ser desfeito.','Apagar tudo',true)){S={accounts:[],tx:[],budgets:{},rules:{},fixed:[]};persist();render();toast('Todos os dados foram apagados')}};
+  document.querySelectorAll('[data-bal]').forEach(b=>b.onclick=()=>openBalDialog(b.dataset.bal));
+  document.querySelectorAll('[data-ren]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.ren);const n=await askText('Renomear conta','Nome da conta',a.name,'Salvar nome');if(n&&n.trim()){a.name=n.trim();persist();render()}});
+  document.querySelectorAll('[data-delacc]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.delacc);const n=S.tx.filter(t=>t.acc===a.id).length;
+    if(await askConfirm('Excluir conta',`"${a.name}" e seus ${n} lançamentos serão excluídos.`,'Excluir conta',true)){S.accounts=S.accounts.filter(x=>x!==a);S.tx=S.tx.filter(t=>t.acc!==a.id);persist();render();toast('Conta excluída')}});
+}
+
+/* ---------- Bancos ---------- */
+const BANKS=[
+ ['nubank','Nubank','NB',['260'],/\bnubank\b|nu pagamentos|nu financeira|nuconta/],
+ ['mercadopago','Mercado Pago','MP',['323'],/mercado ?pago/],
+ ['santander','Santander','ST',['033','33'],/santander/],
+ ['itau','Itaú','IT',['341','184','029','652'],/\bitau\b|itau unibanco|personnalite/],
+ ['bradesco','Bradesco','BD',['237','394'],/bradesco/],
+ ['bb','Banco do Brasil','BB',['001','1'],/banco do brasil|bancodobrasil/],
+ ['caixa','Caixa','CX',['104'],/caixa economica|caixa econ|\bcef\b/],
+ ['inter','Inter','IN',['077','77'],/banco inter\b|bancointer|inter ?& ?co|\binter s\.?a\b/],
+ ['c6','C6 Bank','C6',['336'],/\bc6 ?bank\b|banco c6\b/],
+ ['picpay','PicPay','PP',['380'],/picpay/],
+ ['pagbank','PagBank','PB',['290'],/pagbank|pagseguro/],
+ ['btg','BTG Pactual','BT',['208'],/\bbtg\b/],
+ ['xp','XP','XP',['102','348'],/xp investimentos|banco xp\b/],
+ ['rico','Rico','RC',[],/rico investimentos|rico corretora/],
+ ['sicoob','Sicoob','SC',['756'],/sicoob/],
+ ['sicredi','Sicredi','SR',['748'],/sicredi/],
+ ['banrisul','Banrisul','BS',['041','41'],/banrisul/],
+ ['neon','Neon','NE',['735','655'],/\bneon\b/],
+ ['next','Next','NX',[],/banco next\b|\bnext\b.{0,20}bradesco/],
+ ['original','Banco Original','OR',['212'],/banco original/],
+ ['safra','Safra','SF',['422'],/\bsafra\b/],
+ ['pan','Banco Pan','PN',['623'],/banco pan\b/],
+ ['will','Will Bank','WB',['280'],/will ?bank/],
+ ['agibank','Agibank','AG',['121'],/agibank|agiplan/],
+ ['digio','Digio','DG',['335'],/\bdigio\b/],
+ ['bmg','Banco BMG','BM',['318'],/\bbmg\b/],
+ ['brb','BRB','BR',['070','70'],/\bbrb\b|banco de brasilia/],
+ ['banestes','Banestes','BE',['021','21'],/banestes/],
+ ['bnb','Banco do Nordeste','BN',['004','4'],/banco do nordeste/],
+ ['cora','Cora','CO',['403'],/\bcora scd\b|banco cora\b/],
+ ['stone','Stone','SN',['197'],/\bstone (pagamentos|instituicao)/]
+].map(([id,n,ab,codes,re])=>({id,n,ab,codes,re}));
+const BANK=Object.fromEntries(BANKS.map(b=>[b.id,b]));
+function detectBank({lines=[],fileName='',codes=[],header=''}){
+  for(const c of codes){const k=String(c||'').replace(/\D/g,'');if(!k)continue;const b=BANKS.find(b=>b.codes.includes(k)||b.codes.includes(k.padStart(3,'0')));if(b)return b.id}
+  const sc={};const add=(id,v)=>sc[id]=(sc[id]||0)+v;
+  const fn=' '+norm(fileName).replace(/[^a-z0-9&]+/g,' ')+' ';for(const b of BANKS)if(b.re.test(fn))add(b.id,10);
+  const h=norm(header);if(h){if(/^date,title,amount|^date,category,title,amount|^data,valor,identificador,descricao/.test(h.replace(/\s/g,'')))add('nubank',8);for(const b of BANKS)if(b.re.test(h))add(b.id,5)}
+  const capped={};const N=lines.length;
+  lines.forEach((l,i)=>{const n=norm(l);if(!n.trim())return;const hasAmt=/\d,\d{2}\b/.test(n);
+    const w=i<15?5:i>=N-10?4:hasAmt?0.2:1;
+    for(const b of BANKS)if(b.re.test(n)){if(hasAmt&&i>=15&&i<N-10){capped[b.id]=(capped[b.id]||0)+w;if(capped[b.id]>0.9)continue}add(b.id,w)}});
+  const best=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];
+  return best&&best[1]>=1.5?best[0]:'';
+}
+function initials(name){const w=String(name||'').replace(/\(.*?\)/g,'').trim().split(/\s+/).filter(x=>x.length>1&&!/^(de|da|do|conta|cartao|cartão|corrente)$/i.test(x));return ((w[0]||'?')[0]+((w[1]||w[0]||'')[w[1]?0:1]||'')).toUpperCase()}
+const bankKey=a=>a.bank||(a.type==='dinheiro'?'dinheiro':'acc:'+a.id);
+function groupInfo(key){
+  if(BANK[key])return {n:BANK[key].n,ab:BANK[key].ab};
+  if(key==='dinheiro')return {n:'Dinheiro',ab:'R$'};
+  const a=S.accounts.find(x=>'acc:'+x.id===key);return {n:a?a.name:'Outra conta',ab:initials(a?a.name:'')};
+}
+function bankGroups(){const ks=[];for(const a of S.accounts){const k=bankKey(a);if(!ks.includes(k))ks.push(k)}return ks}
+const badge=(key,big)=>`<span class="bk${big?' bk-lg':''}" aria-hidden="true">${esc(groupInfo(key).ab)}</span>`;
+function bankOptions(sel){return `<option value="">Outro ou não sei</option>${BANKS.map(b=>`<option value="${b.id}" ${b.id===sel?'selected':''}>${esc(b.n)}</option>`).join('')}`}
+function withScope(fn){
+  if(!view.bank)return fn();
+  const keep=S;const accs=S.accounts.filter(a=>bankKey(a)===view.bank);
+  if(!accs.length){view.bank='';return fn()}
+  const ids=new Set(accs.map(a=>a.id));
+  S={...keep,accounts:accs,tx:keep.tx.filter(t=>ids.has(t.acc)),budgets:{},fixed:[]};
+  try{return fn()}finally{S=keep}
+}
+function bankChipsHTML(){
+  const gs=bankGroups();if(gs.length<2)return'';
+  return `<div class="bk-chips" role="group" aria-label="Filtrar por banco"><button class="bk-chip" data-bank="" aria-pressed="${!view.bank}">Todos os bancos</button>${gs.map(k=>`<button class="bk-chip" data-bank="${esc(k)}" aria-pressed="${view.bank===k}">${badge(k)}<span>${esc(groupInfo(k).n)}</span></button>`).join('')}</div>`;
+}
+function bindBankChips(){document.querySelectorAll('[data-bank]').forEach(b=>b.onclick=()=>{view.bank=b.dataset.bank;view.fAcc='';render();window.scrollTo(0,0)})}
+function bankPanelHTML(){
+  const gs=bankGroups();if(!gs.length)return'';
+  const m=view.month;
+  const rows=gs.map(k=>{
+    const accs=S.accounts.filter(a=>bankKey(a)===k);const ids=new Set(accs.map(a=>a.id));
+    const bal=accs.filter(a=>a.type!=='cartao').reduce((s,a)=>s+accBalance(a),0);
+    const hasBank=accs.some(a=>a.type!=='cartao');
+    const fat=accs.filter(a=>a.type==='cartao').reduce((s,a)=>s+Math.max(0,-accBalance(a)),0);
+    const hasCard=accs.some(a=>a.type==='cartao');
+    let out=0;for(const t of S.tx)if(ids.has(t.acc)&&t.date.startsWith(m)&&CAT[t.cat]?.kind==='gasto')out-=t.amt;
+    return {k,bal,hasBank,fat,hasCard,out};
+  });
+  const tot=rows.reduce((s,r)=>s+(r.hasBank?r.bal:0),0);
+  return `<section class="panel" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Saldo por banco</h2><span class="muted num" style="font-size:14px">Total em contas: <b style="color:var(--ink)">${money(tot)}</b></span></div>
+  <div class="bk-list">${rows.map(r=>`<button class="bk-row" data-bank="${esc(r.k)}" aria-label="Ver análise de ${esc(groupInfo(r.k).n)}">${badge(r.k,true)}
+    <span class="bk-main"><b>${esc(groupInfo(r.k).n)}${S.accounts.some(a=>bankKey(a)===r.k&&a.pluggyId)?' <span class="of-tag">automático</span>':''}</b><small class="num">${[r.hasCard?`fatura ${money(r.fat)}`:'',r.out>0?`gastos em ${monthLabel(m,true)}: ${money(r.out)}`:''].filter(Boolean).join(' · ')||'sem gastos no mês'}</small></span>
+    <span class="bk-val num ${r.hasBank&&r.bal<0?'neg':''}">${r.hasBank?money(r.bal):r.hasCard?`<small>fatura</small> ${money(r.fat)}`:'—'}</span></button>`).join('')}</div>
+  <p class="muted" style="font-size:13px;margin:10px 0 0">Toque num banco para ver a análise só dele. O banco de cada conta pode ser trocado em Bancos e importação.</p></section>`;
+}
+
+/* ---------- Contas fixas ---------- */
+const FX_STOP=new Set(['conta','contas','pagamento','mensal','mensalidade','fatura','valor','com','para']);
+const fxList=()=>S.fixed||(S.fixed=[]);
+function fxAmount(f,m){
+  if(f.amounts&&f.amounts[m]!=null)return f.amounts[m];
+  if(f.start&&m<f.start)return 0;if(f.end&&m>f.end)return 0;
+  return f.amount||0;
+}
+function fxPhrases(f){
+  if((f.match||'').trim())return f.match.split(',').map(p=>' '+norm(p).replace(/[^a-z0-9& ]+/g,' ').replace(/\s+/g,' ').trim()).filter(p=>p.length>2);
+  return norm(f.name).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>=4&&!FX_STOP.has(w)).map(w=>' '+w);
+}
+function fxStatus(m){
+  const items=fxList().map(f=>({f,exp:round2(fxAmount(f,m))})).filter(x=>x.exp>0);
+  const txs=S.tx.filter(t=>t.date.startsWith(m));
+  const used=new Set(),res={};
+  for(const x of items){const st=x.f.paid&&x.f.paid[m];if(st==='manual')res[x.f.id]={state:'paga',manual:true};else if(st==='skip')res[x.f.id]={state:'skip'}}
+  for(const x of items.filter(x=>!res[x.f.id]).sort((a,b)=>b.exp-a.exp)){
+    const sign=x.f.kind==='entrada'?1:-1,ph=fxPhrases(x.f);
+    const diff=t=>Math.abs(Math.abs(t.amt)-x.exp);
+    let best=null,score=0;
+    for(const t of txs){
+      if(used.has(t.id)||Math.sign(t.amt)!==sign)continue;
+      const n=' '+norm(t.desc).replace(/[^a-z0-9& ]+/g,' ').replace(/\s+/g,' ')+' ';
+      const kw=ph.some(p=>n.includes(p));
+      let s=0;
+      if(kw&&diff(t)<=Math.max(2,x.exp*(x.f.match?.4:.25)))s=3;
+      else if(x.f.cat&&t.cat===x.f.cat&&diff(t)<=Math.max(1,x.exp*.08))s=2;
+      if(s>score||(s&&s===score&&diff(t)<diff(best))){best=t;score=s}
+    }
+    if(best){used.add(best.id);res[x.f.id]={state:'paga',tx:best}}
+  }
+  const today=todayISO(),cur=monthOf(today);
+  for(const x of items){if(res[x.f.id])continue;
+    const due=x.f.day?m+'-'+pad(Math.min(x.f.day,daysIn(m))):null;
+    let state='pendente';if(m<cur)state='sem';else if(m===cur&&due&&due<today)state='vencida';
+    res[x.f.id]={state,due};
+  }
+  return {items,res};
+}
+function fxStateLabel(f,r){
+  const ent=f.kind==='entrada';
+  if(r.state==='paga')return ['ok',ent?'Recebida':'Paga'];
+  if(r.state==='skip')return ['skip','Não se aplica'];
+  if(r.state==='vencida')return ['bad',ent?'Atrasada':'Vencida'];
+  if(r.state==='sem')return ['bad',ent?'Não identificada':'Sem pagamento'];
+  if(r.due){const d=Math.round((Date.parse(r.due)-Date.parse(todayISO()))/864e5);if(d>=0&&d<=3)return ['warn',d===0?'Vence hoje':`Vence em ${d} dia${d>1?'s':''}`]}
+  return ['wait',ent?'A receber':'A pagar'];
+}
+function fxRangeLabel(f){
+  const ms=m=>monthLabel(m,true);
+  if(f.start&&f.end)return `${ms(f.start)} a ${ms(f.end)} de ${f.end.slice(0,4)}`;
+  if(f.end)return `até ${ms(f.end)} de ${f.end.slice(0,4)}`;
+  if(f.start&&f.start>monthOf(todayISO()))return `a partir de ${ms(f.start)} de ${f.start.slice(0,4)}`;
+  return '';
+}
+function fxRow(x,r){
+  const f=x.f,[cls,lab]=fxStateLabel(f,r);
+  const det=[];
+  if(f.day)det.push(`dia ${f.day}`);
+  if(r.tx)det.push(`${f.kind==='entrada'?'recebida':'paga'} em ${fmtDate(r.tx.date).slice(0,5)}: ${esc(cleanName(r.tx.desc))} ${money(Math.abs(r.tx.amt))}`);
+  else if(r.manual)det.push('marcada à mão');
+  if(CAT[f.cat])det.push(esc(CAT[f.cat].name));
+  const acts=r.state==='paga'&&!r.manual?'':(r.manual||r.state==='skip')?`<button class="btn small" data-fxundo="${f.id}">Desfazer</button>`:`<button class="btn small" data-fxpay="${f.id}">${f.kind==='entrada'?'Marcar como recebida':'Marcar como paga'}</button><button class="btn small" data-fxskip="${f.id}">Não se aplica</button>`;
+  return `<div class="fx"><span class="fx-st ${cls}">${cls==='ok'?'✓ ':''}${lab}</span>
+    <div class="fx-main"><b>${esc(f.name)}</b><small>${det.join(' · ')}</small></div>
+    <b class="num fx-v">${money(x.exp)}</b>
+    <div class="fx-act">${acts}<button class="btn small" data-fxedit="${f.id}">Editar</button></div></div>`;
+}
+function fixasHTML(){
+  const m=view.month;
+  const head=`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="margin:0">Contas fixas de ${monthLabel(m).toLowerCase()}</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="fxImp">Importar planilha (Excel)</button><button class="btn small primary" id="fxNew">Adicionar conta fixa</button></div></div>`;
+  if(!fxList().length)return head+`<section class="panel"><h3>Cadastre o que você paga e recebe todo mês</h3><p class="muted" style="max-width:62ch">Aluguel, luz, água, celular, convênio, salário. O Âncora avisa o que já foi pago, o que vence nos próximos dias e quanto sobra depois das contas fixas. Quando o extrato é importado, os pagamentos são reconhecidos sozinhos.</p><p class="muted" style="max-width:62ch">Se você já controla isso numa planilha do Excel com os meses nas colunas, toque em <b>Importar planilha</b>.</p></section>`;
+  const {items,res}=fxStatus(m);
+  const out=items.filter(x=>x.f.kind!=='entrada'),inn=items.filter(x=>x.f.kind==='entrada');
+  const sum=a=>a.reduce((s,x)=>s+x.exp,0);
+  const act=a=>a.filter(x=>res[x.f.id].state!=='skip');
+  const paid=a=>a.filter(x=>res[x.f.id].state==='paga');
+  const tOut=sum(act(out)),tIn=sum(act(inn)),pOut=sum(paid(out));
+  const off=fxList().filter(f=>!items.some(x=>x.f===f));
+  const byDay=(a,b)=>(a.f.day||99)-(b.f.day||99)||b.exp-a.exp;
+  return head+`<div class="summary num fx-sum">
+    <div><span>Contas fixas do mês</span><b>${money(tOut)}</b></div>
+    <div><span>Já pagas</span><b style="color:var(--in)">${money(pOut)} <small class="muted">(${paid(out).length} de ${act(out).length})</small></b></div>
+    <div><span>Falta pagar</span><b style="color:${tOut-pOut>0?'var(--out)':'inherit'}">${money(Math.max(0,tOut-pOut))}</b></div>
+    ${inn.length?`<div><span>Entradas fixas previstas</span><b>${money(tIn)}</b></div><div><span>Sobra depois das contas fixas</span><b style="color:${tIn-tOut<0?'var(--out)':'var(--in)'}">${money(tIn-tOut)}</b></div>`:''}
+  </div>
+  ${out.length?`<section class="panel" style="margin-top:14px"><h3>Saídas</h3>${[...out].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
+  ${inn.length?`<section class="panel" style="margin-top:14px"><h3>Entradas</h3>${[...inn].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
+  ${off.length?`<section class="panel" style="margin-top:14px"><h3>Fora deste mês</h3><div class="list">${off.map(f=>`<div class="li"><div class="l"><span>${esc(f.name)}</span><span class="muted">${fxRangeLabel(f)||'sem valor neste mês'}</span></div><button class="btn small" data-fxedit="${f.id}">Editar</button></div>`).join('')}</div></section>`:''}
+  <p class="muted" style="font-size:13px;margin-top:12px">Pagamentos são reconhecidos pelo nome e pelo valor nos lançamentos importados. Se o extrato mostra outro nome (por exemplo, ENEL para a conta de luz), informe em Editar, no campo “Como aparece no extrato”.</p>`;
+}
+function bindFixas(){
+  $('#fxNew').onclick=()=>openFxDialog();
+  $('#fxImp').onclick=pickFile;
+  const m=view.month,get=id=>fxList().find(f=>f.id===id);
+  document.querySelectorAll('[data-fxedit]').forEach(b=>b.onclick=()=>openFxDialog(get(b.dataset.fxedit)));
+  document.querySelectorAll('[data-fxpay]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxpay);(f.paid||(f.paid={}))[m]='manual';persist();render();toast(`${f.name}: marcada como ${f.kind==='entrada'?'recebida':'paga'}`)});
+  document.querySelectorAll('[data-fxskip]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxskip);(f.paid||(f.paid={}))[m]='skip';persist();render()});
+  document.querySelectorAll('[data-fxundo]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxundo);if(f.paid)delete f.paid[m];persist();render()});
+}
+function openFxDialog(f){
+  const isNew=!f;const m=view.month;
+  f=f||{id:uid(),name:'',kind:'saida',amount:0,day:null,cat:'',match:'',start:monthOf(todayISO()),end:null,amounts:{},paid:{}};
+  let kind=f.kind;
+  const ov=f.amounts&&f.amounts[m]!=null?String(f.amounts[m]).replace('.',','):'';
+  openDlg(`<h2>${isNew?'Nova conta fixa':esc(f.name)}</h2>
+  <div class="field"><div class="seg"><button type="button" id="kOut" aria-pressed="${kind!=='entrada'}">Saída</button><button type="button" id="kIn" aria-pressed="${kind==='entrada'}">Entrada</button></div></div>
+  <div class="field"><label for="fName">Nome</label><input id="fName" value="${esc(f.name)}" placeholder="Aluguel, conta de luz, salário"></div>
+  <div class="field-row"><div class="field"><label for="fAmt">Valor mensal (R$)</label><input id="fAmt" inputmode="decimal" value="${f.amount?String(f.amount).replace('.',','):''}" placeholder="0,00"></div>
+  <div class="field"><label for="fDay">Dia do vencimento</label><input id="fDay" inputmode="numeric" value="${f.day||''}" placeholder="10"></div></div>
+  <div class="field"><label for="fCat">Categoria</label><select id="fCat"><option value="">Automática</option>${catOptions(f.cat)}</select></div>
+  <div class="field"><label for="fMatch">Como aparece no extrato (opcional)</label><input id="fMatch" value="${esc(f.match||'')}" placeholder="ENEL, QUINTOANDAR"><small class="muted" style="font-size:12px">Separe com vírgula se houver mais de um nome.</small></div>
+  <div class="field-row"><div class="field"><label for="fStart">Começa em</label><input id="fStart" type="month" value="${f.start||''}"></div>
+  <div class="field"><label for="fEnd">Termina em (opcional)</label><input id="fEnd" type="month" value="${f.end||''}"></div></div>
+  ${isNew?'':`<div class="field"><label for="fOv">Valor só em ${monthLabel(m).toLowerCase()} (opcional)</label><input id="fOv" inputmode="decimal" value="${ov}" placeholder="Use se este mês for diferente"></div>`}
+  <p id="fErr" style="color:var(--out);margin:0"></p>
+  <div class="dlg-act">${isNew?'':'<button class="btn danger" id="fDel">Excluir</button>'}<button class="btn" id="fCancel">Cancelar</button><button class="btn primary" id="fSave">${isNew?'Adicionar conta fixa':'Salvar alterações'}</button></div>`,()=>{
+    const setK=k=>{kind=k;$('#kOut').setAttribute('aria-pressed',k!=='entrada');$('#kIn').setAttribute('aria-pressed',k==='entrada')};
+    $('#kOut').onclick=()=>setK('saida');$('#kIn').onclick=()=>setK('entrada');
+    $('#fCancel').onclick=closeDlg;
+    if(!isNew)$('#fDel').onclick=async()=>{if(await askConfirm('Excluir conta fixa',`"${f.name}" sai da lista de contas fixas. Os lançamentos importados continuam.`,'Excluir',true)){S.fixed=fxList().filter(x=>x!==f);persist();render();toast('Conta fixa excluída')}};
+    $('#fSave').onclick=()=>{
+      const name=$('#fName').value.trim(),v=parseNum($('#fAmt').value);
+      if(!name){$('#fErr').textContent='Digite o nome.';return}
+      if(!isFinite(v)||v<=0){$('#fErr').textContent='Digite o valor mensal.';return}
+      const day=parseInt($('#fDay').value,10);
+      f.name=name;f.kind=kind;f.amount=round2(Math.abs(v));f.day=day>=1&&day<=31?day:null;
+      f.cat=$('#fCat').value||categorize(name,kind==='entrada'?1:-1);f.match=$('#fMatch').value.trim();
+      f.start=$('#fStart').value||null;f.end=$('#fEnd').value||null;
+      if(!isNew){const o=$('#fOv').value.trim();f.amounts=f.amounts||{};if(o){const ov=parseNum(o);if(isFinite(ov))f.amounts[m]=round2(Math.abs(ov))}else delete f.amounts[m]}
+      if(isNew)fxList().push(f);
+      persist();closeDlg();render();toast(isNew?'Conta fixa adicionada':'Alterações salvas');
+    };
+    if(isNew)setTimeout(()=>{const i=$('#fName');i&&i.focus()},30);
+  });
+}
+function fxResumoHTML(){
+  if(!fxList().length)return'';
+  const m=view.month,{items,res}=fxStatus(m);
+  const out=items.filter(x=>x.f.kind!=='entrada'&&res[x.f.id].state!=='skip');if(!out.length)return'';
+  const paid=out.filter(x=>res[x.f.id].state==='paga'),left=out.filter(x=>res[x.f.id].state!=='paga');
+  const owe=left.reduce((s,x)=>s+x.exp,0);
+  const soon=left.filter(x=>{const r=res[x.f.id];if(r.state==='vencida')return true;if(!r.due)return false;const d=(Date.parse(r.due)-Date.parse(todayISO()))/864e5;return d>=0&&d<=3});
+  const tone=soon.length?'atencao':left.length?'neutro':'bom';
+  const txt=!left.length?'Todas as contas fixas do mês estão pagas.':soon.length?soon.map(x=>`${esc(x.f.name)} ${money(x.exp)} (${fxStateLabel(x.f,res[x.f.id])[1].toLowerCase()})`).join(' · '):`Próxima: ${left.sort((a,b)=>(a.f.day||99)-(b.f.day||99)).slice(0,2).map(x=>esc(x.f.name)+(x.f.day?' dia '+x.f.day:'')).join(', ')}`;
+  return `<div class="in-item ${tone} stale" style="margin-bottom:16px"><div><strong>Contas fixas: ${paid.length} de ${out.length} pagas${owe>0?` · faltam ${money(owe)}`:''}</strong><p>${txt}</p></div><button class="btn small" id="goFx">Ver contas fixas</button></div>`;
+}
+
+/* ---------- Planilha (Excel) ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Não foi possível carregar o leitor. Abra o app com internet uma vez e tente de novo.'));document.head.appendChild(s)})}
+async function loadXlsx(){if(!window.XLSX)await loadScript('xlsx.full.min.js');return window.XLSX}
+const MES_FULL=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function monthCol(v){const n=norm(String(v??'')).replace(/[^a-z]/g,'');if(!n)return 0;const i=MES_FULL.findIndex(x=>x===n||(n.length===3&&x.startsWith(n)));return i+1}
+function parsePlanilha(X,wb){
+  const sheets=[];
+  for(const name of wb.SheetNames){
+    const rows=X.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:null,blankrows:true});
+    let hr=-1,cols={};
+    for(let i=0;i<Math.min(rows.length,20);i++){const c={};(rows[i]||[]).forEach((v,j)=>{const mm=monthCol(v);if(mm&&!Object.values(c).includes(mm))c[j]=mm});if(Object.keys(c).length>=6){hr=i;cols=c;break}}
+    if(hr<0)continue;
+    let year=Number((name.match(/\b(20\d{2})\b/)||[])[1])||0;
+    if(!year){for(const r of rows.slice(0,hr+1))for(const v of r||[]){const mt=String(v??'').match(/\b(20\d{2})\b/);if(mt){year=Number(mt[1]);break}}}
+    const items=[];let sec=null;
+    for(const r of rows.slice(hr+1)){
+      const label=String((r||[])[0]??'').replace(/\s+/g,' ').trim();if(!label)continue;
+      const n=norm(label);
+      if(/despesas? fixa|saida.*fix|gastos? fix|contas? fix/.test(n)){sec='fixa';continue}
+      if(/despesas? variave|saida.*variav|gastos? variav/.test(n)){sec='variavel';continue}
+      if(/^entrada|receitas?\b.*:|^receitas$|entrada.*receita/.test(n)&&!/^receita$/.test(n)){sec='entrada';continue}
+      if(/^investimento/.test(n)){sec='invest';continue}
+      if(/^total|^balanco|^acumulado|^saldo|^receita$|^fixo$|^variavel$|^resumo/.test(n)){if(/^total$/.test(n)&&sec)sec=sec;continue}
+      if(!sec||sec==='invest')continue;
+      const vals=Array(12).fill(0);
+      for(const [j,mm] of Object.entries(cols)){const v=r[j];const x=typeof v==='number'?v:parseNum(v);vals[mm-1]=isFinite(x)?round2(Math.abs(x)):0}
+      if(vals.every(v=>!v))continue;
+      items.push({name:label.charAt(0).toUpperCase()+label.slice(1),sec,vals});
+    }
+    if(items.length)sheets.push({name,year,items});
+  }
+  return sheets;
+}
+const CARD_RE=/nubank|santander|itau|\binter\b|mercado ?pago|cartao|bradesco|\bc6\b|picpay|caixa|\bbb\b|banco|fatura|credicard|porto seguro card|neon|next/;
+const BUDGET_RE=/aliment|mercado|supermerc|gasolina|combust|lazer|farmacia|feira|restaurante|delivery|ifood|roupa|presente/;
+function planDefault(it){
+  const n=norm(it.name);
+  if(it.sec==='entrada')return 'entrada';
+  if(it.sec==='variavel'&&CARD_RE.test(n))return 'nao';
+  if(BUDGET_RE.test(n))return 'orc';
+  return 'fixa';
+}
+function valsLabel(vals){
+  const nz=vals.filter(v=>v>0);const mn=Math.min(...nz),mx=Math.max(...nz);
+  const ms=vals.map((v,i)=>v>0?i:-1).filter(i=>i>=0);
+  const per=ms.length===12?'todo mês':ms.length===1?MES_FULL[ms[0]].slice(0,3):`${MES_FULL[ms[0]].slice(0,3)} a ${MES_FULL[ms[ms.length-1]].slice(0,3)}`;
+  return `${mn===mx?money(mn):money(mn)+' a '+money(mx)} · ${per}`;
+}
+function openPlanilhaDialog(p){return new Promise(resolve=>{
+  const cy=new Date().getFullYear();
+  let si=p.sheets.findIndex(s=>s.year===cy);if(si<0)si=p.sheets.length-1;
+  const draw=()=>{
+    const sh=p.sheets[si];const year=sh.year||cy;
+    sh.items.forEach(it=>{if(!it.choice)it.choice=planDefault(it)});
+    const secName={fixa:'Despesas fixas',entrada:'Receitas',variavel:'Despesas variáveis'};
+    const groups=['fixa','entrada','variavel'].map(sec=>({sec,items:sh.items.filter(i=>i.sec===sec)})).filter(g=>g.items.length);
+    openDlg(`${p.step?`<p class="muted" style="margin:0 0 4px;font-size:13px">${p.step}</p>`:''}<h2>Importar planilha ${esc(p.fileName)}</h2>
+    ${p.sheets.length>1?`<div class="field-row"><div class="field"><label for="plSheet">Aba</label><select id="plSheet">${p.sheets.map((s,i)=>`<option value="${i}" ${i===si?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div><div class="field"><label for="plYear">Ano dos valores</label><input id="plYear" inputmode="numeric" value="${year}"></div></div>`:`<div class="field"><label for="plYear">Ano dos valores</label><input id="plYear" inputmode="numeric" value="${year}"></div>`}
+    <p class="muted" style="font-size:13px;margin:0 0 8px">Escolha o que cada linha vira no app. Faturas de cartão ficam de fora porque os gastos já entram pelo extrato; gastos do dia a dia, como alimentação e gasolina, funcionam melhor como limite no Orçamento.</p>
+    <div class="review">${groups.map(g=>`<div class="rv-h">${secName[g.sec]}</div>${g.items.map((it,i)=>{const k=sh.items.indexOf(it);return `<div class="pl"><div class="pl-n"><b>${esc(it.name)}</b><small class="muted num">${valsLabel(it.vals)}</small></div><select data-pl="${k}" aria-label="O que fazer com ${esc(it.name)}">
+      <option value="fixa" ${it.choice==='fixa'?'selected':''}>Conta fixa</option><option value="entrada" ${it.choice==='entrada'?'selected':''}>Entrada fixa</option><option value="orc" ${it.choice==='orc'?'selected':''}>Limite no orçamento</option><option value="nao" ${it.choice==='nao'?'selected':''}>Não importar</option></select></div>`}).join('')}`).join('')}</div>
+    <div class="dlg-act"><button class="btn" id="plCancel">${p.step?'Pular arquivo':'Cancelar'}</button><button class="btn primary" id="plGo">Importar</button></div>`,()=>{
+      const sel=$('#plSheet');if(sel)sel.onchange=()=>{si=Number(sel.value);dlgCb=null;draw()};
+      dlg.querySelectorAll('[data-pl]').forEach(s=>s.onchange=()=>{sh.items[s.dataset.pl].choice=s.value});
+      $('#plCancel').onclick=closeDlg;
+      $('#plGo').onclick=()=>{
+        const y=parseInt($('#plYear').value,10)||year;
+        const r=applyPlanilha(sh.items,y);
+        render();toast(`${r.fx} conta${r.fx===1?'':'s'} fixa${r.fx===1?'':'s'}${r.inc?`, ${r.inc} entrada${r.inc===1?'':'s'}`:''}${r.orc?` e ${r.orc} limite${r.orc===1?'':'s'} de orçamento`:''}`);
+        resolve(r);closeDlg();
+      };
+    },()=>resolve(null));
+  };
+  draw();
+})}
+function applyPlanilha(items,year){
+  const cur=monthOf(todayISO());let fx=0,inc=0,orc=0;const touched=new Set();
+  for(const it of items){
+    if(it.choice==='nao')continue;
+    const lastNz=(()=>{for(let i=11;i>=0;i--)if(it.vals[i]>0)return i;return -1})(),firstNz=it.vals.findIndex(v=>v>0);
+    if(it.choice==='orc'){
+      const cat=categorize(it.name,-1);const ci=Number(cur.slice(5))-1;
+      const v=Number(cur.slice(0,4))===year&&it.vals[ci]>0?it.vals[ci]:it.vals[lastNz];
+      S.budgets[cat]=round2((touched.has(cat)?S.budgets[cat]||0:0)+v);touched.add(cat);orc++;continue;
+    }
+    const kind=it.choice==='entrada'?'entrada':'saida';
+    let f=fxList().find(x=>norm(x.name)===norm(it.name)&&x.kind===kind);
+    if(!f){f={id:uid(),name:it.name,kind,amount:0,day:null,cat:categorize(it.name,kind==='entrada'?1:-1),match:'',start:null,end:null,amounts:{},paid:{}};fxList().push(f)}
+    f.amounts=f.amounts||{};
+    it.vals.forEach((v,i)=>{f.amounts[`${year}-${pad(i+1)}`]=v});
+    const st=`${year}-${pad(firstNz+1)}`;if(!f.start||st<f.start)f.start=st;
+    f.amount=it.vals[lastNz];
+    f.end=it.vals[11]>0?null:`${year}-${pad(lastNz+1)}`;
+    kind==='entrada'?inc++:fx++;
+  }
+  persist();view.tab='fixas';
+  return {fx,inc,orc};
+}
+
+/* ---------- Diálogos ---------- */
+const dlg=$('#dlg');
+let dlgCb=null;
+function openDlg(html,bind,onClose){if(dlgCb){const f=dlgCb;dlgCb=null;f()}dlg.innerHTML=`<div class="dlg">${html}</div>`;dlgCb=onClose||null;bind&&bind();if(!dlg.open)dlg.showModal()}
+function closeDlg(){const f=dlgCb;dlgCb=null;if(dlg.open)dlg.close();f&&f()}
+dlg.addEventListener('close',()=>{if(dlg.open)return;const f=dlgCb;dlgCb=null;f&&f()});
+function infoDlg(title,html){return new Promise(res=>openDlg(`<h2>${esc(title)}</h2>${html}<div class="dlg-act"><button class="btn primary" id="okInfo">Entendi</button></div>`,()=>{$('#okInfo').onclick=closeDlg},res))}
+function askConfirm(title,text,ok,danger){return new Promise(res=>{
+  openDlg(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="dlg-act"><button class="btn" id="cNo">Cancelar</button><button class="btn ${danger?'danger':'primary'}" id="cYes">${esc(ok)}</button></div>`,()=>{
+    $('#cNo').onclick=()=>{res(false);closeDlg()};$('#cYes').onclick=()=>{res(true);closeDlg()}},()=>res(false));
+})}
+function askText(title,label,val,ok){return new Promise(res=>{
+  openDlg(`<h2>${esc(title)}</h2><div class="field"><label for="pVal">${esc(label)}</label><input id="pVal" value="${esc(val)}"></div><div class="dlg-act"><button class="btn" id="pNo">Cancelar</button><button class="btn primary" id="pYes">${esc(ok)}</button></div>`,()=>{
+    $('#pNo').onclick=()=>{res(null);closeDlg()};$('#pYes').onclick=()=>{res($('#pVal').value);closeDlg()};$('#pVal').onkeydown=e=>{if(e.key==='Enter')$('#pYes').click()};setTimeout(()=>{const i=$('#pVal');i&&i.select()},30)},()=>res(null));
+})}
+dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
+
+function accountSelect(id,sel){return `<select id="${id}">${S.accounts.map(a=>`<option value="${a.id}" ${a.id===sel?'selected':''}>${esc(a.name)}</option>`).join('')}</select>`}
+function openTxDialog(){
+  let sign=-1;
+  const accs=S.accounts.filter(a=>!a.demo||S.accounts.every(x=>x.demo));
+  const hasCash=S.accounts.some(a=>a.type==='dinheiro');
+  const defAcc=(S.lastManualAcc&&S.accounts.some(a=>a.id===S.lastManualAcc))?S.lastManualAcc:(S.accounts.find(a=>a.type==='dinheiro')||S.accounts.find(a=>a.type==='corrente')||S.accounts[0])?.id;
+  const accOpts=S.accounts.map(a=>`<option value="${a.id}" ${a.id===defAcc?'selected':''}>${esc(a.name)}</option>`).join('')+(hasCash?'':`<option value="__cash" ${defAcc?'':'selected'}>Dinheiro (criar carteira)</option>`);
+  openDlg(`<h2>Adicionar lançamento</h2>
+  <div class="field"><div class="seg"><button type="button" id="sOut" aria-pressed="true">Gasto</button><button type="button" id="sIn" aria-pressed="false">Entrada</button></div></div>
+  <div class="field-row"><div class="field"><label for="tAmt">Valor (R$)</label><input id="tAmt" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+  <div class="field"><label for="tDate">Data</label><input id="tDate" type="date" value="${todayISO()}"></div></div>
+  <div class="field"><label for="tDesc">Descrição</label><input id="tDesc" placeholder="Feira, padaria, almoço" autocomplete="off" list="tSugg"><datalist id="tSugg">${[...new Set(S.tx.filter(t=>!t.demo).slice(-300).map(t=>cleanName(t.desc)))].slice(-60).map(d=>`<option value="${esc(d)}">`).join('')}</datalist></div>
+  <div class="field-row"><div class="field"><label for="tCat">Categoria</label><select id="tCat"><option value="" id="tAuto">Automática</option>${catOptions('')}</select></div>
+  <div class="field"><label for="tAcc">Conta</label><select id="tAcc">${accOpts}</select></div></div>
+  <p id="tErr" style="color:var(--out);margin:0"></p>
+  <div class="dlg-act"><button class="btn" id="tCancel">Cancelar</button><button class="btn" id="tMore">Salvar e adicionar outro</button><button class="btn primary" id="tSave">Adicionar lançamento</button></div>`,()=>{
+    const hint=()=>{const d=$('#tDesc').value.trim();$('#tAuto').textContent=d?`Automática: ${CAT[categorize(d,sign)].name}`:'Automática'};
+    const setS=s=>{sign=s;$('#sOut').setAttribute('aria-pressed',s<0);$('#sIn').setAttribute('aria-pressed',s>0);hint()};
+    $('#sOut').onclick=()=>setS(-1);$('#sIn').onclick=()=>setS(1);
+    $('#tDesc').oninput=hint;
+    $('#tCancel').onclick=closeDlg;
+    const save=again=>{
+      const desc=$('#tDesc').value.trim(),v=parseNum($('#tAmt').value),date=$('#tDate').value;
+      if(!isFinite(v)||v===0){$('#tErr').textContent='Digite o valor.';$('#tAmt').focus();return}
+      if(!desc){$('#tErr').textContent='Digite uma descrição.';$('#tDesc').focus();return}
+      if(!date){$('#tErr').textContent='Escolha a data.';return}
+      let accId=$('#tAcc').value;
+      if(accId==='__cash'||!accId){const a={id:uid(),name:'Carteira',type:'dinheiro',initial:0};S.accounts.push(a);accId=a.id}
+      S.lastManualAcc=accId;
+      const amt=round2(Math.abs(v)*sign);const c=$('#tCat').value;
+      S.tx.push({id:uid(),acc:accId,date,amt,desc,cat:c||categorize(desc,amt),man:!!c,at:new Date().toISOString()});
+      persist();view.month=monthOf(date);render();toast(`${desc}: ${money(amt)} adicionado`);
+      if(again){closeDlg();openTxDialog()}else closeDlg();
+    };
+    $('#tSave').onclick=()=>save(false);$('#tMore').onclick=()=>save(true);
+    $('#tAmt').onkeydown=e=>{if(e.key==='Enter')$('#tDesc').focus()};
+    $('#tDesc').onkeydown=e=>{if(e.key==='Enter')save(false)};
+    [$('#tAmt'),$('#tDesc')].forEach(i=>i.addEventListener('input',()=>$('#tErr').textContent=''));
+    setTimeout(()=>{const i=$('#tAmt');i&&i.focus()},30);
+  });
+}
+function openAccDialog(){
+  openDlg(`<h2>Nova conta</h2>
+  <div class="field"><label for="aBank">Banco</label><select id="aBank">${bankOptions('')}</select></div>
+  <div class="field"><label for="aName">Nome</label><input id="aName" placeholder="Ex.: Itaú corrente"></div>
+  <div class="field-row"><div class="field"><label for="aType">Tipo</label><select id="aType"><option value="corrente">Conta corrente</option><option value="poupanca">Poupança</option><option value="cartao">Cartão de crédito</option><option value="dinheiro">Dinheiro (carteira)</option></select></div>
+  <div class="field"><label for="aBal">Saldo atual (R$)</label><input id="aBal" inputmode="decimal" placeholder="0,00"></div></div>
+  <div class="dlg-act"><button class="btn" id="aCancel">Cancelar</button><button class="btn primary" id="aSave">Criar conta</button></div>`,()=>{
+    $('#aCancel').onclick=closeDlg;
+    $('#aBank').onchange=()=>{const b=BANK[$('#aBank').value];if(b&&!$('#aName').value.trim())$('#aName').value=b.n+($('#aType').value==='cartao'?' cartão':' conta')};
+    $('#aSave').onclick=()=>{const bk=$('#aBank').value;const name=$('#aName').value.trim()||(BANK[bk]?BANK[bk].n:'Minha conta'),type=$('#aType').value;let b=parseNum($('#aBal').value);if(!isFinite(b))b=0;if(type==='cartao')b=-Math.abs(b);
+      S.accounts.push({id:uid(),name,type,initial:0,anchorAmt:round2(b),anchorDate:todayISO(),...(bk?{bank:bk}:{})});persist();closeDlg();render();toast('Conta criada')};
+  });
+}
+function openBalDialog(id){
+  if(!S.accounts.length){
+    openDlg(`<h2>Corrigir saldo</h2><p class="muted">Você ainda não tem contas. Crie uma conta e informe o saldo atual dela.</p><div class="dlg-act"><button class="btn" id="bCancel">Cancelar</button><button class="btn primary" id="bNew">Criar conta</button></div>`,()=>{$('#bCancel').onclick=closeDlg;$('#bNew').onclick=()=>{closeDlg();openAccDialog()}});return;
+  }
+  const pool=view.bank?S.accounts.filter(x=>bankKey(x)===view.bank):S.accounts;
+  let a=S.accounts.find(x=>x.id===id)||pool.find(x=>x.type!=='cartao')||pool[0]||bankAccs()[0]||S.accounts[0];
+  const draw=()=>{
+    const card=a.type==='cartao',cur=accBalance(a);
+    openDlg(`<h2>${card?'Corrigir fatura':'Corrigir saldo'}</h2>
+    <p class="adj-who">${badge(bankKey(a),true)}<span><b>${esc(a.name)}</b><small>${esc(groupInfo(bankKey(a)).n)}</small></span></p>
+    ${S.accounts.length>1?`<div class="field"><label for="bAcc">Conta</label><select id="bAcc">${S.accounts.map(x=>`<option value="${x.id}" ${x.id===a.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`:`<p style="margin:0 0 10px"><b>${esc(a.name)}</b></p>`}
+    <div class="summary num"><div><span>${card?'Fatura calculada pelo app':'Saldo calculado pelo app'}</span><b>${card?money(Math.max(0,-cur)):money(cur)}</b></div>${a.anchorDate?`<div><span>Última correção</span><b>${fmtDate(a.anchorDate)}</b></div>`:''}</div>
+    <div class="field-row stack-sm">
+      <div class="field"><label for="bVal">${card?'Valor correto da fatura (R$)':'Saldo correto (R$)'}</label><input id="bVal" inputmode="decimal" placeholder="${card?'0,00':'Use - se estiver negativo'}" autocomplete="off"></div>
+      <div class="field"><label for="bDate">${card?'Fatura em':'Saldo em'}</label><input id="bDate" type="date" value="${todayISO()}" max="${todayISO()}"></div>
+    </div>
+    <p class="muted" id="bDiff" style="font-size:14px;margin:0;min-height:1.4em"></p>
+    <p class="muted" style="font-size:13px">${card?'Use o valor em aberto que aparece no app do banco.':'Copie o saldo que aparece no app do banco.'} Os lançamentos com data depois do dia informado continuam sendo somados a partir desse valor.</p>
+    <p id="bErr" style="color:var(--out);margin:0"></p>
+    <div class="dlg-act"><button class="btn" id="bCancel">Cancelar</button><button class="btn primary" id="bSave">${card?'Salvar fatura':'Salvar saldo'}</button></div>`,()=>{
+      const sel=$('#bAcc');if(sel)sel.onchange=()=>{a=S.accounts.find(x=>x.id===sel.value);dlgCb=null;draw()};
+      const calc=()=>{
+        let v=parseNum($('#bVal').value);if(!isFinite(v)){$('#bDiff').textContent='';return null}
+        if(card)v=-Math.abs(v);
+        const d=$('#bDate').value||todayISO();
+        const now=round2(v+S.tx.filter(t=>t.acc===a.id&&t.date>d).reduce((s,t)=>s+t.amt,0));
+        const diff=round2(now-cur);
+        $('#bDiff').innerHTML=Math.abs(diff)<0.005?'O valor já confere com o app.':`${card?'Fatura':'Saldo'} hoje passa a ser <b>${card?money(Math.max(0,-now)):money(now)}</b> (${diff>0?'+':''}${money(card?-diff:diff)} em relação ao calculado).`;
+        return {v,d};
+      };
+      $('#bVal').oninput=calc;$('#bDate').onchange=calc;
+      $('#bVal').onkeydown=e=>{if(e.key==='Enter')$('#bSave').click()};
+      $('#bCancel').onclick=closeDlg;
+      $('#bSave').onclick=()=>{
+        const r=calc();if(!r){$('#bErr').textContent=card?'Digite o valor da fatura.':'Digite o saldo.';$('#bVal').focus();return}
+        if(r.d>todayISO()){$('#bErr').textContent='A data não pode ser no futuro.';return}
+        a.anchorAmt=round2(r.v);a.anchorDate=r.d;persist();closeDlg();render();toast(card?'Fatura corrigida':`Saldo de ${a.name} corrigido`);
+      };
+      setTimeout(()=>{const i=$('#bVal');i&&i.focus()},40);
+    });
+  };
+  draw();
+}
+
+/* ---------- Importação ---------- */
+function pickFile(){skipLockOnce=true;const f=$('#file');f.value='';f.click()}
+$('#file').onchange=e=>{const fs=[...e.target.files];if(fs.length)importFiles(fs)};
+async function parseFile(file){
+  const p=await parseFileRaw(file);
+  if(p&&p.kind!=='planilha'){
+    const bid=detectBank({lines:p._lines||[],fileName:file.name,codes:p.codes||[],header:[p.bank||'',p._header||''].join('\n')});
+    p.bankId=bid;p.bankAuto=!!bid;delete p._lines;
+  }
+  return p;
+}
+async function parseFileRaw(file){
+  const buf=await file.arrayBuffer();
+  const head=new TextDecoder('latin1').decode(buf.slice(0,8));
+  if(/\.(xlsx|xlsm|xls|ods)$/i.test(file.name)||head.startsWith('PK\u0003\u0004')||head.startsWith('\u00d0\u00cf\u0011\u00e0')){
+    const X=await loadXlsx();const wb=X.read(new Uint8Array(buf),{type:'array'});
+    const sheets=parsePlanilha(X,wb);
+    if(sheets.length)return {kind:'planilha',sheets,tx:[1]};
+    return parseCSV(X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{FS:';'}));
+  }
+  if(head.startsWith('%PDF')||/\.pdf$/i.test(file.name)){
+    toast('Lendo o PDF…');
+    const lines=await readPdf(buf);
+    if(lines.filter(l=>l.trim()).length<3)throw new Error('Este PDF parece ser uma imagem digitalizada, sem texto para ler.');
+    const r=parsePdfLines(lines);r._lines=lines;return r;
+  }
+  let text=new TextDecoder('utf-8').decode(buf);
+  if(text.includes('\uFFFD'))text=new TextDecoder('windows-1252').decode(buf);
+  if(/<OFX>|OFXHEADER|<STMTTRN>/i.test(text))return parseOFX(text);
+  const r=parseCSV(text);const ls=text.split(/\r?\n/);r._header=ls.find(l=>l.trim())||'';r._lines=ls.slice(0,15).concat(ls.slice(-10));return r;
+}
+let importing=false;
+async function importFiles(files){
+  if(importing){toast('Termine a importação em andamento primeiro');return}
+  importing=true;let total=0,done=0;
+  try{
+    for(let i=0;i<files.length;i++){
+      const f=files[i];let p;
+      try{p=await parseFile(f)}
+      catch(err){if(err&&err.message==='Importação cancelada.')continue;
+        await infoDlg('Não foi possível ler '+f.name,`<p>${esc(err.message||'Formato não reconhecido.')} Tente exportar o extrato em outro formato (PDF, OFX ou CSV).</p>`);continue}
+      if(!p.tx.length){await infoDlg('Nenhum lançamento encontrado',`<p>O arquivo <b>${esc(f.name)}</b> foi lido, mas não reconhecemos lançamentos nele. Confira se é o extrato em PDF, OFX ou CSV exportado pelo banco. Se for PDF, ele precisa ter texto selecionável (não pode ser foto ou digitalização).</p>`);continue}
+      p.fileName=f.name;p.step=files.length>1?`Arquivo ${i+1} de ${files.length}`:'';
+      const r=p.kind==='planilha'?await openPlanilhaDialog(p):await openImportDialog(p);
+      if(r){total+=r.added||0;done++}
+    }
+  } finally {importing=false}
+  if(files.length>1&&done)toast(`${done} arquivo${done>1?'s':''} importado${done>1?'s':''} · ${total} lançamento${total===1?'':'s'} novo${total===1?'':'s'}`);
+}
+function parseNum(s){
+  if(typeof s==='number')return s;s=String(s??'').trim();if(!s)return NaN;
+  let neg=/-/.test(s)||/^\(.*\)$/.test(s)||/\bD\s*$/i.test(s);
+  s=s.replace(/[^0-9,.]/g,'');if(!s)return NaN;
+  const lc=s.lastIndexOf(','),ld=s.lastIndexOf('.');
+  if(lc>-1&&ld>-1){if(lc>ld)s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'')}
+  else if(lc>-1){s=s.replace(/,(?=.*,)/g,'').replace(',','.')}
+  else if(ld>-1&&/^\d{1,3}(\.\d{3})+$/.test(s)){s=s.replace(/\./g,'')}
+  const v=parseFloat(s);return neg?-v:v;
+}
+function parseDate(s){
+  s=String(s||'').trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{2})-(\d{2})/))return `${m[1]}-${m[2]}-${m[3]}`;
+  if(m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/)){let y=m[3];if(y.length===2)y='20'+y;return `${y}-${pad(m[2])}-${pad(m[1])}`}
+  if(m=s.match(/^(\d{4})(\d{2})(\d{2})/))return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+function decodeEnt(s){return String(s).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(n))}
+function parseOFX(text){
+  const get=(blk,tag)=>{const m=blk.match(new RegExp('<'+tag+'>([^<\\r\\n]*)','i'));return m?decodeEnt(m[1].trim()):''};
+  const isCard=/<CREDITCARDMSGSRSV1>|<CCSTMTRS>/i.test(text);
+  const tx=text.split(/<STMTTRN>/i).slice(1).map(p=>{p=p.split(/<\/STMTTRN>/i)[0];
+    const memo=get(p,'MEMO'),name=get(p,'NAME');
+    const desc=(name&&memo&&!norm(memo).includes(norm(name))&&!norm(name).includes(norm(memo)))?name+' '+memo:(memo||name||'Lançamento');
+    return {date:parseDate(get(p,'DTPOSTED')),amt:round2(parseNum(get(p,'TRNAMT'))),desc:desc.replace(/\s+/g,' ').trim(),fitid:get(p,'FITID')}})
+    .filter(t=>t.date&&isFinite(t.amt)&&t.amt!==0);
+  let balance=null,balDate=null;const lb=text.split(/<LEDGERBAL>/i)[1];
+  if(lb){const v=parseNum(get(lb,'BALAMT'));if(isFinite(v)){balance=round2(v);balDate=parseDate(get(lb,'DTASOF'))}}
+  if(balDate&&balDate>todayISO())balDate=todayISO();
+  return {format:'OFX',isCard,bank:get(text,'ORG'),codes:[get(text,'BANKID'),get(text,'FID')],acctid:get(text,'ACCTID'),tx,balance,balDate};
+}
+function csvRows(text){
+  const first=text.split(/\r?\n/).find(l=>l.trim())||'';
+  const delim=[';',',','\t'].map(d=>[d,first.split(d).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===delim){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+    else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows.map(r=>r.map(x=>x.trim())).filter(r=>r.some(x=>x));
+}
+function parseCSV(text){
+  const rows=csvRows(text.replace(/^\uFEFF/,''));
+  let h=-1,dc=-1,sc=-1,ac=-1,cc=-1,bc=-1;
+  for(let i=0;i<Math.min(rows.length,15);i++){const r=rows.map?rows[i].map(norm):[];
+    const d=r.findIndex(x=>/^(data|date)\b|data (da )?(transacao|lancamento|movimento)/.test(x));
+    const a=r.findIndex(x=>/^valor|amount|quantia|montante|^value/.test(x));
+    const c=r.findIndex(x=>/credito|entrada/.test(x)),b=r.findIndex(x=>/debito|saida/.test(x));
+    if(d>-1&&(a>-1||(c>-1&&b>-1))){h=i;dc=d;ac=a;cc=c;bc=b;sc=r.findIndex(x=>/descri|historico|title|estabelecimento|lancamento|memo|detalhe/.test(x)&&!/^data/.test(x));break}}
+  if(h<0){
+    const sample=rows.slice(0,10);
+    for(const r of sample){const d=r.findIndex(x=>parseDate(x));if(d<0)continue;const a=r.map((x,j)=>j).filter(j=>j!==d&&/\d/.test(r[j])&&isFinite(parseNum(r[j]))&&!parseDate(r[j]));
+      if(a.length){dc=d;ac=a[a.length-1];sc=r.findIndex((x,j)=>j!==d&&j!==ac&&/[a-z]/i.test(x));h=-1;break}}
+    if(dc<0)throw new Error('Não encontramos as colunas de data e valor neste CSV.');
+  }
+  const header=h>-1?rows[h].map(norm):[];
+  const cardStyle=header.includes('title')&&header.includes('amount');
+  const tx=[];
+  for(const r of rows.slice(h+1)){
+    const date=parseDate(r[dc]);if(!date)continue;
+    let amt;
+    if(ac>-1)amt=parseNum(r[ac]);else{const cr=parseNum(r[cc]),db=parseNum(r[bc]);amt=(isFinite(cr)?Math.abs(cr):0)-(isFinite(db)?Math.abs(db):0)}
+    if(!isFinite(amt)||amt===0)continue;
+    if(cardStyle)amt=-amt;
+    const desc=(sc>-1?r[sc]:'')||r.filter((x,j)=>j!==dc&&j!==ac&&/[a-z]/i.test(x)).join(' ')||'Lançamento';
+    if(/^saldo\b/i.test(norm(desc)))continue;
+    tx.push({date,amt:round2(amt),desc:desc.replace(/\s+/g,' ').trim()});
+  }
+  return {format:'CSV',isCard:cardStyle,bank:'',acctid:'',tx,balance:null,balDate:null};
+}
+/* ---------- PDF ---------- */
+async function loadPdfJs(){
+  if(window.pdfjsLib)return window.pdfjsLib;
+  await new Promise((res,rej)=>{const s=document.createElement('script');s.src='pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('Não foi possível carregar o leitor de PDF. Abra o app com internet uma vez e tente de novo.'));document.head.appendChild(s)});
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
+  return window.pdfjsLib;
+}
+async function pdfToLines(buf,password){
+  const lib=await loadPdfJs();
+  const doc=await lib.getDocument({data:new Uint8Array(buf.slice(0)),password:password||undefined}).promise;
+  const lines=[];
+  for(let p=1;p<=doc.numPages;p++){
+    const page=await doc.getPage(p);const tc=await page.getTextContent();const rows=[];
+    for(const it of tc.items){if(!it.str||!it.str.trim())continue;
+      const x=it.transform[4],y=it.transform[5],h=Math.abs(it.transform[3])||8;
+      let r=rows.find(r=>Math.abs(r.y-y)<=Math.max(2,h*.45));if(!r){r={y,items:[]};rows.push(r)}
+      r.items.push({x,s:it.str,w:it.width||0})}
+    rows.sort((a,b)=>b.y-a.y);
+    for(const r of rows){r.items.sort((a,b)=>a.x-b.x);let s='',end=null;
+      for(const it of r.items){if(end!==null){const gap=it.x-end;s+=gap>6?'   ':gap>0.8?' ':''}s+=it.s;end=it.x+it.w}
+      lines.push(s.replace(/\s+$/,''))}
+  }
+  return lines;
+}
+async function readPdf(buf){
+  let pw='';
+  for(let tries=0;tries<4;tries++){
+    try{return await pdfToLines(buf,pw)}
+    catch(e){
+      if(e&&e.name==='PasswordException'){
+        const v=await askText(e.code===2?'Senha incorreta':'Este PDF tem senha',e.code===2?'Tente de novo. Muitos bancos usam os primeiros dígitos do CPF.':'Digite a senha do PDF. Muitos bancos usam os primeiros dígitos do CPF.','','Abrir PDF');
+        if(v===null)throw new Error('Importação cancelada.');pw=v;continue}
+      throw e}
+  }
+  throw new Error('Senha incorreta.');
+}
+const MESES={jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};
+const AMT_RE=/([+\-−–]\s?)?(?:R\$\s*)?([+\-−–]\s?)?(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})(\s?[-−–](?!\s?\d)|\s?[DC](?![A-Za-zÀ-ú]))?/g;
+function parsePdfLines(lines){
+  const full=norm(lines.join('\n'));
+  const isCard=/fatura/.test(full)&&/(vencimento|limite)/.test(full)&&!/saldo anterior/.test(full);
+  const yc={};for(const m of full.matchAll(/\b(20[2-3]\d)\b/g))yc[m[1]]=(yc[m[1]]||0)+1;
+  const defYear=Number(Object.entries(yc).sort((a,b)=>b[1]-a[1])[0]?.[0])||new Date().getFullYear();
+  let refMonth=0;for(const m of full.matchAll(/\b\d{2}[\/\-.](\d{2})[\/\-.](\d{4})\b/g))if(Number(m[2])===defYear)refMonth=Math.max(refMonth,Number(m[1]));
+  for(const m of full.matchAll(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?\s*(?:de\s+)?(\d{4})\b/g))if(Number(m[2])===defYear)refMonth=Math.max(refMonth,MESES[m[1]]);
+  const mkDate=(d,mo,y)=>{d=Number(d);mo=Number(mo);if(!d||!mo||d>31||mo>12)return null;
+    if(!y){y=defYear;if(refMonth&&mo>refMonth+1)y--}else{y=Number(y);if(y<100)y+=2000}
+    return `${y}-${pad(mo)}-${pad(d)}`};
+  const DATE1=/^\s*(\d{2})([\/\-.])(\d{2})(?:\2(\d{2,4}))?(?![\d\/\-.]*\d)/;
+  const DATE2=/^\s*(\d{1,2})\s*(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?(?:\s+(?:de\s+)?(\d{4}))?(?![a-z])/i;
+  const SKIP=/\bsaldo\b|\btotal\b|resumo|limite|pagamento minimo|valor minimo|\bcet\b|vencimento|encargos rotativ|melhor dia|juros do rotativo|^pagina|^data\b/;
+  const out=[];let cur=null,section=0,prevBal=null,lastBal=null,lastBalDate=null,pend=[];
+  const clean=t=>t.replace(/R\$/g,' ').replace(/\b\d{8,}\b/g,' ').replace(/\s+/g,' ').replace(/^[\s\-–—−|:]+|[\s\-–—−|:]+$/g,'').trim();
+  const flushPend=next=>{
+    const prev=out[out.length-1];let head=[];
+    if(pend.length){
+      if(next&&!next.desc){
+        if(prev&&prev.wantsTail){const k=Math.ceil(pend.length/2);prev.desc+=' '+pend.slice(0,k).join(' ');head=pend.slice(k)}else head=pend;
+      } else if(prev) prev.desc+=' '+pend.join(' ');
+    }
+    if(next&&!next.desc){next.desc=head.join(' ');next.wantsTail=true}
+    pend=[];
+  };
+  lines.forEach((raw,idx)=>{
+    let l=raw.replace(/\u00a0/g,' ').trim();if(!l)return;
+    let n=norm(l),rest=l,hadDate=false,m;
+    if(/total de saidas|saidas\s*$|^saidas\b/.test(n)&&!/entradas/.test(n))section=-1;
+    if(/total de entradas|entradas\s*$|^entradas\b/.test(n)&&!/saidas/.test(n))section=1;
+    if((m=l.match(DATE1))){const dt=mkDate(m[1],m[3],m[4]);if(dt){cur=dt;rest=l.slice(m[0].length);hadDate=true}}
+    else if((m=l.match(DATE2))){const dt=mkDate(m[1],MESES[norm(m[2]).slice(0,3)],m[3]);if(dt){cur=dt;rest=l.slice(m[0].length);hadDate=true}}
+    // segunda data na linha (ex.: data do lançamento + data do valor)
+    const m2=rest.match(/^\s*\d{2}([\/\-.])\d{2}(?:\1\d{2,4})?(?![\d\/\-.]*\d)/);if(hadDate&&m2)rest=rest.slice(m2[0].length);
+    const nr=norm(rest);
+    const amts=[...rest.matchAll(AMT_RE)].map(a=>{const sg=(a[1]||'')+(a[2]||'');return {raw:a[0],v:parseNum(a[3]),neg:/[-−–]/.test(sg)||!!(a[4]&&/[-−–D]/.test(a[4])),pos:/\+/.test(sg)||!!(a[4]&&/C/.test(a[4]))}});
+    if(/\bsaldo\b|\bs a l d o\b/.test(n)){flushPend(null);if(amts.length&&!isCard){const a=amts[amts.length-1];prevBal=a.neg?-a.v:a.v;lastBal=prevBal;lastBalDate=cur}return}
+    if(!amts.length){
+      if(SKIP.test(n)){flushPend(null);return}
+      const t=clean(rest);
+      if(!hadDate&&t.length>=2&&t.length<80&&/[a-z]/i.test(t)&&!/^(cpf|cnpj|agencia|conta)\b/.test(norm(t))){pend.push(t);if(pend.length>4)pend.shift()}
+      return}
+    if(!cur){pend=[];return}
+    if(SKIP.test(nr)){flushPend(null);return}
+    let desc=rest;for(const a of amts)desc=desc.replace(a.raw,' ');
+    desc=clean(desc);
+    if(desc&&(desc.length<2||!/[a-z]/i.test(desc)))desc='';
+    const holder={desc};flushPend(holder);desc=holder.desc;const wantsTail=!!holder.wantsTail;
+    if(desc.length<2){if(!hadDate)return;desc=holder.desc||''}
+    const a=amts[0];let sign=0,guess=false;
+    if(isCard){
+      if(/pagamento|estorno|credito|reembolso|cashback|devolucao/.test(norm(desc)))sign=1;
+      else sign=a.neg?1:-1;
+    } else {
+      if(a.neg)sign=-1;else if(a.pos)sign=1;
+      if(amts.length>=2){const b=amts[amts.length-1];const bal=b.neg?-b.v:b.v;
+        if(!sign&&prevBal!=null){if(Math.abs(prevBal+a.v-bal)<0.02)sign=1;else if(Math.abs(prevBal-a.v-bal)<0.02)sign=-1}
+        prevBal=bal;lastBal=bal;lastBalDate=cur}
+      else if(prevBal!=null&&sign)prevBal=round2(prevBal+sign*a.v);
+      if(!sign&&section)sign=section;
+      if(!sign){guess=true;sign=/recebid|salario|deposito|credito|estorno|rendimento|resgate|reembolso|devolucao|\bted recebida|transferencia recebida/.test(norm(desc))?1:-1}
+    }
+    out.push({date:cur,amt:round2(sign*a.v),desc,guess,wantsTail});
+  });
+  flushPend(null);
+  out.forEach(t=>{t.desc=t.desc.replace(/\s+/g,' ').trim()||'Lançamento';delete t.wantsTail});
+  const tx=out.filter(t=>t.amt!==0&&isFinite(t.amt));
+  return {format:'PDF',isCard,bank:'',acctid:'',tx,balance:isCard?null:lastBal,balDate:isCard?null:(lastBalDate&&lastBalDate<=todayISO()?lastBalDate:null)};
+}
+
+function openImportDialog(p){return new Promise(resolve=>{
+  const dates=p.tx.map(t=>t.date).sort();
+  const same0=S.accounts.filter(a=>!a.demo&&a.type!=='dinheiro'&&((a.type==='cartao')===!!p.isCard));
+  const sameBank=p.bankId?same0.filter(a=>a.bank===p.bankId):[];
+  const same=p.bankId?(sameBank.length?sameBank:same0.filter(a=>!a.bank)):same0;
+  const sameFmt=same.filter(a=>a.lastFormat===p.format);
+  const match=S.accounts.find(a=>p.acctid&&a.acctid===p.acctid)||(same.length===1?same[0]:sameFmt.length===1?sameFmt[0]:null);
+  const defType=p.isCard?'cartao':'corrente';
+  const bnm=()=>BANK[p.bankId]?BANK[p.bankId].n:(p.bank?cleanName(p.bank):'');
+  const mkName=()=>bnm()?bnm()+' '+(p.isCard?'cartão':'conta'):(p.isCard?'Cartão de crédito':'Conta corrente');
+  const defName=mkName();
+  const inc=p.tx.filter(t=>t.amt>0).reduce((s,t)=>s+t.amt,0),out=p.tx.filter(t=>t.amt<0).reduce((s,t)=>s-t.amt,0);
+  openDlg(`${p.step?`<p class="muted" style="margin:0 0 4px;font-size:13px">${p.step}</p>`:''}<h2>Importar ${esc(p.fileName)}</h2>
+  <div class="summary num">
+    <div><span>Formato</span><b>${p.format}${p.isCard?' · cartão de crédito':''}</b></div>
+    <div><span>Lançamentos</span><b>${p.tx.length}</b></div>
+    <div><span>Período</span><b>${fmtDate(dates[0])} a ${fmtDate(dates[dates.length-1])}</b></div>
+    <div><span>Entradas / saídas</span><b>${money(inc)} / ${money(out)}</b></div>
+    ${p.balance!=null?`<div><span>Saldo informado pelo banco</span><b>${money(p.balance)}</b></div>`:''}
+  </div>
+  <div class="field"><label for="iBank">Banco${p.bankAuto?' <span class="bk-auto">identificado automaticamente</span>':''}</label><div class="bk-pick">${badge(p.bankId||'acc:?')}<select id="iBank">${bankOptions(p.bankId)}</select></div></div>
+  <div class="field"><label for="iAcc">Salvar na conta</label><select id="iAcc">${S.accounts.map(a=>`<option value="${a.id}" ${match&&match.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}<option value="__new" ${match?'':'selected'}>Criar nova conta</option></select></div>
+  <div id="newBox">
+    <div class="field-row stack-sm"><div class="field"><label for="iName">Nome da conta</label><input id="iName" value="${esc(defName.trim())}"></div>
+    <div class="field"><label for="iType">Tipo</label><select id="iType">${Object.entries(TYPE_NAME).map(([k,v])=>`<option value="${k}" ${k===defType?'selected':''}>${v}</option>`).join('')}</select></div></div>
+    ${p.balance==null?`<div class="field"><label for="iBal">Saldo atual da conta (opcional)</label><input id="iBal" inputmode="decimal" placeholder="Como aparece hoje no app do banco"></div>`:''}
+  </div>
+  ${p.format==='PDF'?`<div class="field"><label>Confira os lançamentos lidos do PDF</label>
+    <p class="muted" style="font-size:13px;margin:0 0 6px">Desmarque o que não for lançamento e toque no valor para trocar entre entrada e saída.${p.tx.some(t=>t.guess)?' Os marcados com ? tiveram o sinal deduzido pela descrição.':''}</p>
+    <div class="review" id="rev">${p.tx.map((t,i)=>`<div class="rv"><input type="checkbox" data-i="${i}" checked aria-label="Importar ${esc(t.desc)}"><span class="muted num">${fmtDate(t.date).slice(0,5)}</span><span class="rv-d" title="${esc(t.desc)}">${esc(cleanName(t.desc))}</span><button type="button" class="rv-a num ${t.amt>0?'pos':''}" data-s="${i}">${t.guess?'? ':''}${money(t.amt)}</button></div>`).join('')}</div></div>`:''}
+  <p class="muted" style="font-size:13px;margin:0">Lançamentos já importados antes são ignorados automaticamente.${p.balance!=null?' O saldo do arquivo será usado para conferir a conta.':''}</p>
+  <div class="dlg-act"><button class="btn" id="iCancel">${p.step?'Pular arquivo':'Cancelar'}</button><button class="btn primary" id="iGo">Importar ${p.tx.length} lançamentos</button></div>`,()=>{
+    const sync=()=>{$('#newBox').hidden=$('#iAcc').value!=='__new'};sync();$('#iAcc').onchange=sync;
+    $('#iBank').onchange=()=>{const old=mkName();p.bankId=$('#iBank').value;const bp=dlg.querySelector('.bk-pick .bk');if(bp)bp.textContent=BANK[p.bankId]?BANK[p.bankId].ab:'?';if($('#iName').value.trim()===old||!$('#iName').value.trim())$('#iName').value=mkName();
+      const m2=S.accounts.find(a=>a.bank===p.bankId&&a.type!=='dinheiro'&&((a.type==='cartao')===!!p.isCard));if(m2){$('#iAcc').value=m2.id;sync()}};
+    const cnt=()=>{const n=p.tx.filter(t=>!t.skip).length;$('#iGo').textContent=`Importar ${n} lançamento${n===1?'':'s'}`;$('#iGo').disabled=!n};
+    dlg.querySelectorAll('#rev input[data-i]').forEach(c=>c.onchange=()=>{p.tx[c.dataset.i].skip=!c.checked;cnt()});
+    dlg.querySelectorAll('#rev [data-s]').forEach(b=>b.onclick=()=>{const t=p.tx[b.dataset.s];t.amt=-t.amt;t.guess=false;b.textContent=money(t.amt);b.classList.toggle('pos',t.amt>0)});
+    $('#iCancel').onclick=closeDlg;
+    $('#iGo').onclick=()=>{
+      let acc;
+      if($('#iAcc').value==='__new'){
+        acc={id:uid(),name:$('#iName').value.trim()||mkName(),type:$('#iType').value,initial:0,acctid:p.acctid||''};
+        const ib=$('#iBal');const bv=ib?parseNum(ib.value):NaN;
+        if(isFinite(bv)){acc.anchorAmt=round2(acc.type==='cartao'?-Math.abs(bv):bv);acc.anchorDate=todayISO()}
+        S.accounts.push(acc);
+      } else acc=S.accounts.find(a=>a.id===$('#iAcc').value);
+      if(p.balance!=null&&p.balDate&&!(acc.pluggyId&&acc.anchorDate&&acc.anchorDate>=p.balDate)){acc.anchorAmt=p.balance;acc.anchorDate=p.balDate;delete acc.anchorAt}
+      const r=importTx(acc,p.tx.filter(t=>!t.skip));
+      acc.imported=true;acc.lastImport=todayISO();acc.lastFormat=p.format;if(p.bankId&&!acc.bank)acc.bank=p.bankId;else if(p.bankId&&acc.bank!==p.bankId&&!p.bankAuto)acc.bank=p.bankId;
+      persist();view.month=monthOf(dates[dates.length-1]);pickDefaultMonth();view.tab='resumo';render();
+      toast(`${r.added} lançamento${r.added===1?'':'s'} importado${r.added===1?'':'s'}${r.skipped?` · ${r.skipped} já existia${r.skipped===1?'':'m'}`:''}`);
+      resolve(r);closeDlg();
+    };
+  },()=>resolve(null));
+})}
+function importTx(acc,list){
+  const ck=t=>t.date+'|'+t.amt.toFixed(2)+'|'+norm(t.desc).replace(/\s+/g,' ');
+  const F={},C={},A={};const inc=(o,k)=>o[k]=(o[k]||0)+1;
+  for(const t of S.tx){if(t.acc!==acc.id)continue;inc(A,ck(t));if(t.fitid)inc(F,t.fitid);else inc(C,ck(t))}
+  let added=0,skipped=0;const notifs=S.tx.filter(x=>x.src==='notif');const bk=acc.bank;
+  const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+  for(const t of list){const c=ck(t);let dup=false;
+    const nm=notifs.find(x=>!x._gone&&Math.abs(x.amt-t.amt)<0.005&&dd(x.date,t.date)<=3&&(x.acc===acc.id||(bk&&(S.accounts.find(a=>a.id===x.acc)||{}).bank===bk)));
+    if(nm){nm._gone=true;S.tx=S.tx.filter(x=>x!==nm)}
+    if(t.fitid){if(F[t.fitid]>0){F[t.fitid]--;dup=true}else if(C[c]>0){C[c]--;dup=true}}
+    else if(A[c]>0){A[c]--;dup=true}
+    if(dup){skipped++;continue}
+    S.tx.push({id:uid(),acc:acc.id,date:t.date,amt:t.amt,desc:t.desc,cat:(acc.type==='cartao'&&t.amt>0&&/pagamento|pagto|pgto/.test(norm(t.desc)))?'fatura':categorize(t.desc,t.amt),...(t.fitid?{fitid:t.fitid}:{})});added++}
+  return {added,skipped};
+}
+
+/* ---------- Dados de exemplo ---------- */
+function loadDemo(){
+  let seed=20261003;const r=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;
+  const pick=a=>a[Math.floor(r()*a.length)],between=(a,b)=>round2(a+(b-a)*r()),day=()=>1+Math.floor(r()*28);
+  const cc={id:uid(),bank:'santander',name:'Conta corrente (exemplo)',type:'corrente',initial:3800,demo:true};
+  const card={id:uid(),bank:'mercadopago',name:'Cartão (exemplo)',type:'cartao',initial:0,demo:true};
+  S.accounts.push(cc,card);
+  const today=todayISO(),cur=monthOf(today);let prevCard=0;
+  const add=(acc,date,amt,desc)=>{if(date>today)return false;S.tx.push({id:uid(),acc:acc.id,date,amt:round2(amt),desc,cat:categorize(desc,amt),demo:true});return true};
+  for(let i=4;i>=0;i--){
+    const m=addMonths(cur,-i),D=d=>m+'-'+pad(Math.min(d,daysIn(m)));
+    add(cc,D(5),7800,'SALARIO EMPRESA ACME LTDA');
+    add(cc,D(6),-1850,'ALUGUEL QUINTOANDAR');
+    add(cc,D(8),-640,'CONDOMINIO RESIDENCIAL JARDINS');
+    add(cc,D(11),-between(150,235),'ENEL DISTRIBUICAO ENERGIA');
+    add(cc,D(12),-119.9,'VIVO FIBRA INTERNET');
+    if(prevCard){add(cc,D(10),-prevCard,'PAGAMENTO DE FATURA CARTAO');add(card,D(10),prevCard,'PAGAMENTO RECEBIDO')}
+    add(cc,D(15),-500,'APLICACAO CDB');
+    for(let k=0;k<2;k++)add(cc,D(day()),-between(30,160),'PIX ENVIADO '+pick(['MARIA SOUZA','JOAO PEREIRA','ANA LIMA','CARLOS ROCHA']));
+    if(r()<.5)add(cc,D(day()),between(200,900),'PIX RECEBIDO FREELA DESIGN');
+    let sum=0;const c=(d,amt,desc)=>{if(add(card,D(d),-amt,desc))sum+=amt};
+    c(3,55.9,'NETFLIX.COM');c(9,21.9,'SPOTIFY');c(14,9.9,'APPLE.COM/BILL ICLOUD');
+    for(const w of [2,9,16,23,29])c(w,between(170,410),pick(['CARREFOUR','PAO DE ACUCAR','ASSAI ATACADISTA']));
+    const nIfood=4+Math.floor(r()*4)+(i===1?5:0);for(let k=0;k<nIfood;k++)c(day(),between(32,95),'IFOOD *'+pick(['SABOR CASEIRO','PIZZARIA BELLA','BURGER HOUSE','SUSHI KEN']));
+    const nUber=6+Math.floor(r()*6);for(let k=0;k<nUber;k++)c(day(),between(14,42),'UBER *TRIP');
+    for(let k=0;k<2;k++)c(day(),between(180,260),'POSTO SHELL AV PAULISTA');
+    for(let k=0;k<1+Math.floor(r()*2);k++)c(day(),between(25,140),'DROGASIL 1234');
+    for(let k=0;k<1+Math.floor(r()*3);k++)c(day(),between(60,380),pick(['AMAZON BR','MERCADOLIVRE*LOJA','MAGALU']));
+    for(let k=0;k<1+Math.floor(r()*2);k++)c(day(),between(40,160),pick(['CINEMARK','SYMPLA INGRESSOS','TEATRO RENAULT']));
+    for(let k=0;k<2;k++)c(day(),between(70,210),pick(['OUTBACK STEAKHOUSE','RESTAURANTE MANI','CHURRASCARIA FOGO']));
+    c(20,99.9,'SMART FIT MENSALIDADE');
+    prevCard=round2(sum);
+  }
+  persist();view.month=null;pickDefaultMonth();view.tab='resumo';render();toast('Dados de exemplo carregados');
+}
+function removeDemo(){
+  const ids=new Set(S.accounts.filter(a=>a.demo).map(a=>a.id));
+  S.accounts=S.accounts.filter(a=>!a.demo);S.tx=S.tx.filter(t=>!t.demo&&!ids.has(t.acc));
+  persist();view.month=null;pickDefaultMonth();render();toast('Dados de exemplo removidos');
+}
+
+/* ---------- Toast e início ---------- */
+let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2800)}
+$('#btnImport').onclick=pickFile;
+$('#fab').onclick=()=>openTxDialog();
+async function checkShared(){
+  if(!new URLSearchParams(location.search).has('compartilhado'))return;
+  history.replaceState(null,'',location.pathname);
+  try{
+    const c=await caches.open('caixa-share');
+    const keys=(await c.keys()).sort((a,b)=>Number(a.url.split('/').pop())-Number(b.url.split('/').pop()));
+    const files=[];
+    for(const k of keys){const r=await c.match(k);const b=await r.blob();files.push(new File([b],decodeURIComponent(r.headers.get('X-File-Name')||'extrato'),{type:b.type}));await c.delete(k)}
+    if(files.length){if(locked)afterUnlock.push(()=>importFiles(files));else importFiles(files)}else toast('Nenhum arquivo recebido. Tente compartilhar de novo.');
+  }catch(e){toast('Não foi possível receber o arquivo compartilhado.')}
+}
+/* ---------- Cópia de segurança ---------- */
+function exportBackup(){skipLockOnce=true;
+  const d=todayISO();S.lastBackup=d;persist();
+  const blob=new Blob([JSON.stringify({app:'ancora',versao:1,criado:d,dados:{accounts:S.accounts,tx:S.tx,budgets:S.budgets,rules:S.rules,fixed:S.fixed||[]}})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ancora-backup-${d}.json`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);render();toast('Cópia de segurança baixada');
+}
+$('#bkFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());const d=j&&j.dados;
+    if(!d||!Array.isArray(d.tx)||!Array.isArray(d.accounts))throw new Error();
+    const ok=await askConfirm('Restaurar cópia de segurança',`A cópia de ${fmtDate(j.criado)} tem ${d.accounts.length} contas e ${d.tx.length} lançamentos. Ela vai substituir todos os dados atuais deste aparelho.`,'Restaurar cópia',true);
+    if(!ok)return;
+    S={accounts:d.accounts,tx:d.tx,budgets:d.budgets||{},rules:d.rules||{},fixed:d.fixed||[],lastBackup:j.criado};persist();view.month=null;pickDefaultMonth();view.tab='resumo';render();toast('Cópia restaurada');
+  }catch(err){openDlg(`<h2>Arquivo não reconhecido</h2><p>Escolha um arquivo de cópia de segurança do Âncora (ancora-backup-…json).</p><div class="dlg-act"><button class="btn primary" id="okBk">Entendi</button></div>`,()=>$('#okBk').onclick=closeDlg)}
+};
+
+/* ---------- Instalação (PWA) ---------- */
+let installEvt=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('#btnInstall').hidden=false});
+window.addEventListener('appinstalled',()=>{installEvt=null;$('#btnInstall').hidden=true;toast('Âncora instalado')});
+if(isIOS&&!isStandalone())$('#btnInstall').hidden=false;
+$('#btnInstall').onclick=async()=>{
+  if(installEvt){installEvt.prompt();const r=await installEvt.userChoice;if(r.outcome==='accepted'){$('#btnInstall').hidden=true}installEvt=null;return}
+  openDlg(`<h2>Instalar no iPhone</h2><ol class="steps"><li>Abra este endereço no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (quadrado com seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b> e confirme.</li></ol><div class="dlg-act"><button class="btn primary" id="okIos">Entendi</button></div>`,()=>$('#okIos').onclick=closeDlg);
+};
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+/* ---------- Menu lateral ---------- */
+const IC={
+  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  bank:'<path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  up:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  repeat:'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>',
+  down:'<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/>',
+  restore:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'
+};
+const ico=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+function drawerHTML(){
+  const nav=[['resumo','Resumo','home'],['tx','Transações','list'],['fixas','Contas fixas','cal'],['orc','Orçamento','target'],['contas','Bancos e importação','bank']];
+  const item=(id,label,icon,cur)=>`<button class="dr-i" data-dr="${id}" ${cur?'aria-current="page"':''}>${ico(icon)}<span>${label}</span></button>`;
+  const canInstall=!isStandalone()&&(installEvt||isIOS);
+  return `<div class="dr-head"><div class="logo"><span class="mark" aria-hidden="true">${$('.logo .mark').innerHTML}</span><span>Âncora <span class="logo-sub">Finances</span></span></div><button class="icon-x" id="drClose" aria-label="Fechar menu">✕</button></div>
+  <div class="dr-sec">${nav.map(([id,l,i])=>item('tab:'+id,l,i,view.tab===id)).join('')}</div>
+  <div class="dr-t">Ações rápidas</div>
+  <div class="dr-sec">${item('import','Importar extrato ou planilha','up')}${item('add','Adicionar lançamento','plus')}${item('adjbal','Corrigir saldo de uma conta','pen')}${FB.user?item('notif','Lançamentos pelas notificações','bell')+item('ofin','Saldos automáticos (bancos)','bank'):''}${item('addfx','Adicionar conta fixa','repeat')}</div>
+  <div class="dr-t">Segurança e dados</div>
+  <div class="dr-sec">${FB.user?item('sec','Conta e acesso','shield')+item('locknow','Bloquear agora','lock'):''}${item('bkout','Baixar cópia de segurança','down')}${item('bkin','Restaurar cópia','restore')}${canInstall?item('install','Instalar app no celular','phone'):''}</div>
+  <p class="dr-foot">${FB.user?`Conectado como ${esc(FB.user.email)}. Seus dados são sincronizados entre os aparelhos.`:'Seus dados ficam só neste aparelho.'}${S.lastBackup?` Última cópia de segurança: ${fmtDate(S.lastBackup)}.`:''}</p>`;
+}
+function openDrawer(){
+  const d=$('#drawer');$('#drawerPanel').innerHTML=drawerHTML();d.hidden=false;$('#menuBtn').setAttribute('aria-expanded','true');
+  requestAnimationFrame(()=>d.classList.add('open'));
+  $('#drClose').onclick=closeDrawer;
+  d.querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>drawerAction(b.dataset.dr));
+  setTimeout(()=>{const f=d.querySelector('[aria-current="page"]')||d.querySelector('.dr-i');f&&f.focus()},60);
+}
+function closeDrawer(){const d=$('#drawer');if(d.hidden)return;d.classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false');setTimeout(()=>{d.hidden=true},200);$('#menuBtn').focus()}
+function drawerAction(a){
+  closeDrawer();
+  if(a.startsWith('tab:')){view.tab=a.slice(4);render();window.scrollTo(0,0);return}
+  if(a==='import')pickFile();
+  else if(a==='add')openTxDialog();
+  else if(a==='addfx'){view.tab='fixas';render();openFxDialog()}
+  else if(a==='sec')openSecurityDialog();
+  else if(a==='locknow')lockNow();
+  else if(a==='adjbal')openBalDialog();
+  else if(a==='notif')openNotifDialog();
+  else if(a==='ofin')openOfDialog();
+  else if(a==='bkout')exportBackup();
+  else if(a==='bkin'){skipLockOnce=true;const f=$('#bkFile');f.value='';f.click()}
+  else if(a==='install')$('#btnInstall').click();
+}
+$('#menuBtn').onclick=openDrawer;
+$('#drawerBg').onclick=closeDrawer;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drawer').hidden)closeDrawer()});
+
+/* ---------- Lançamentos pelas notificações do banco ---------- */
+const NOTIF_IGNORE=/recusad|negad|nao aprovad|nao autorizad|cancelad|fatura (fechou|esta disponivel|disponivel|vence|venceu|fechada)|vencimento|limite|codigo|token|senha|oferta|emprestimo|pre-aprovad|pre aprovad|boleto gerado|agendad|lembrete|convite|promoc/;
+function parseNotif(n){
+  const raw=[n.title||'',n.t||''].join(' — ').replace(/\s+/g,' ').trim();
+  const nn=norm(raw);
+  if(/teste ancora/.test(nn))return {test:true};
+  if(NOTIF_IGNORE.test(nn))return {ignore:'aviso sem gasto'};
+  const mv=raw.match(/R\$\s*-?\s*([\d.]+,\d{2})/i)||raw.match(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/);
+  if(!mv)return {ignore:'sem valor'};
+  const v=parseNum(mv[1]);if(!isFinite(v)||v<=0)return {ignore:'sem valor'};
+  const income=/\b(recebe|recebeu|recebid|recebimento|caiu|deposit|creditad|estorn|reembols|entrou|chegou)/.test(nn)&&!/\bcompra\b|voce pagou|pagamento (de|efetuado|realizado)|enviou|enviad/.test(nn);
+  const isPix=/\bpix\b|transferencia|\bted\b/.test(nn);
+  const card=!isPix&&/cartao|credito|\bcompra\b/.test(nn)&&!/debito/.test(nn);
+  const after=raw.slice(raw.indexOf(mv[0])+mv[0].length);
+  const pats=income?[/\bde\s+([^,.;—]+)/i,/\bpor\s+([^,.;—]+)/i]:[/\bem\s+([^,.;—]+)/i,/\bpara\s+([^,.;—]+)/i,/\b(?:a|ao|à|na|no)\s+([^,.;—]+)/i];
+  const bad=s=>!s||!/[a-zà-ú]/i.test(s)||/^(r\$|\d|seu |sua |o cart|cart[aã]o|conta|credito|d[eé]bito|hoje|agora)/i.test(s.trim());
+  const cut=s=>s.replace(/\s+(pelo pix|via pix|por pix|pelo app|para o cart|no cart|com o cart|com cart|do cart|no valor|em \d{1,2}\/\d{1,2}|às \d|as \d|foi |final \d|via ).*/i,'').replace(/\s+/g,' ').trim();
+  let who='';
+  for(const src of [after,raw]){for(const re of pats){const m=src.match(re);if(m&&!bad(cut(m[1]))){who=cut(m[1]);break}}if(who)break}
+  if(!who){const parts=raw.split(/[,—]/).map(x=>x.trim()).filter(x=>!bad(x)&&!/R\$/.test(x));who=parts.length>1?parts[parts.length-1]:''}
+  who=who.slice(0,60);
+  let desc=isPix?(income?'Pix recebido':'Pix enviado')+(who?' '+who:''):(who||n.title||('Lançamento '+(n.app||'')));
+  return {amt:round2(income?v:-v),desc:desc.trim(),card,bankId:detectBank({fileName:(n.app||'')+' '+(n.title||'')})};
+}
+function notifAccount(r){
+  const want=a=>r.card?a.type==='cartao':(a.type!=='cartao'&&a.type!=='dinheiro');
+  let a=r.bankId?S.accounts.find(x=>x.bank===r.bankId&&want(x)):null;
+  if(!a&&!r.bankId)a=S.accounts.find(x=>!x.demo&&want(x));
+  if(!a){const bn=r.bankId?BANK[r.bankId].n:'Outros';a={id:uid(),name:`${bn} ${r.card?'cartão':'conta'}`,type:r.card?'cartao':'corrente',initial:0,...(r.bankId?{bank:r.bankId}:{})};S.accounts.push(a)}
+  return a;
+}
+function notifLog(e){S.notifLog=[{at:new Date().toISOString(),...e},...(S.notifLog||[])].slice(0,30)}
+const fsBase=()=>`https://firestore.googleapis.com/v1/projects/${window.ANCORA_FIREBASE.projectId}/databases/(default)/documents`;
+const inboxURL=()=>`${fsBase()}/inbox/${S.inbox.key}/items?key=${window.ANCORA_FIREBASE.apiKey}`;
+const INBOX_BODY='{"fields":{"app":{"stringValue":"[app_name]"},"title":{"stringValue":"[notification_title]"},"t":{"stringValue":"[notification]"}}}';
+function localISO(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+let inboxBusy=false,inboxAgain=false;
+async function processInbox(snapDocs){
+  if(!FB.user||!S.inbox)return;
+  if(inboxBusy){inboxAgain=true;return}inboxBusy=true;
+  try{
+    let items=[];
+    try{
+      const tok=await FB.user.getIdToken();
+      const r=await fetch(`${fsBase()}/inbox/${S.inbox.key}/items?pageSize=100`,{headers:{Authorization:'Bearer '+tok}});
+      if(!r.ok)throw new Error('http '+r.status);
+      const j=await r.json();
+      items=(j.documents||[]).map(d=>({id:d.name.split('/').pop(),app:d.fields?.app?.stringValue||'',title:d.fields?.title?.stringValue||'',t:d.fields?.t?.stringValue||'',when:d.createTime?new Date(d.createTime):new Date()}));
+    }catch(e){items=(snapDocs||[]).map(d=>({id:d.id,...d.data(),when:new Date()}))}
+    if(!items.length)return;
+    const col=FB.db.collection('inbox').doc(S.inbox.key).collection('items');
+    let added=[],test=false;
+    for(const it of items){
+      if(!S.tx.some(t=>t.nid===it.id)){
+        const r=parseNotif(it);
+        if(r.test){test=true;notifLog({app:'Teste',status:'teste',msg:'Teste recebido'})}
+        else if(r.ignore){notifLog({app:it.app,status:'ignorado',msg:`${r.ignore}: ${(it.title+' '+it.t).slice(0,80)}`})}
+        else{
+          const acc=notifAccount(r);const date=localISO(it.when);
+          S.tx.push({id:uid(),nid:it.id,src:'notif',acc:acc.id,date,amt:r.amt,desc:r.desc,cat:categorize(r.desc,r.amt),at:new Date().toISOString()});
+          notifLog({app:it.app,status:'adicionado',msg:`${r.desc} ${money(r.amt)} em ${acc.name}`});added.push(r);
+        }
+      }
+      try{await col.doc(it.id).delete()}catch(e){}
+    }
+    persist();
+    if(!locked)render();
+    if(test)toast('Teste recebido: a ligação com as notificações está funcionando');
+    if(added.length===1)toast(`Pela notificação: ${added[0].desc} ${money(added[0].amt)}`);
+    else if(added.length>1)toast(`${added.length} lançamentos chegaram pelas notificações`);
+    if($('#ntLog'))$('#ntLog').innerHTML=notifLogHTML();
+  }finally{inboxBusy=false;if(inboxAgain){inboxAgain=false;processInbox()}}
+}
+function startInbox(){
+  if(!FB.user||!FB.db)return;
+  const key=S.inbox&&S.inbox.key;
+  if(FB.inboxKey===key)return;
+  if(FB.inboxUnsub){FB.inboxUnsub();FB.inboxUnsub=null}
+  FB.inboxKey=key;if(!key)return;
+  FB.inboxUnsub=FB.db.collection('inbox').doc(key).collection('items').onSnapshot(snap=>{if(snap.size)processInbox(snap.docs||[])},err=>{console.error(err)});
+}
+function randKey(n){const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';const r=crypto.getRandomValues(new Uint8Array(n));return Array.from(r,x=>c[x%c.length]).join('')}
+async function activateInbox(){
+  const key=randKey(32);
+  try{await FB.db.collection('inboxOwner').doc(key).set({uid:FB.user.uid})}
+  catch(e){console.error(e);await infoDlg('Falta atualizar as regras do Firestore',`<p>Para receber as notificações, as regras de segurança do Firestore precisam da versão nova. Copie as regras que mandei na conversa, cole em <b>Firestore → Regras</b> e clique em <b>Publicar</b>. Depois tente ativar de novo.</p>`);return false}
+  S.inbox={key,created:todayISO()};persist();startInbox();return true;
+}
+function notifLogHTML(){
+  const l=(S.notifLog||[]).slice(0,10);
+  if(!l.length)return '<p class="muted" style="font-size:13px;margin:0">Nada recebido ainda.</p>';
+  return l.map(e=>{const d=new Date(e.at);return `<div class="nt-row"><span class="nt-st ${e.status==='adicionado'?'ok':e.status==='teste'?'test':'skip'}">${esc(e.status)}</span><span class="nt-msg">${esc(e.msg)}<small>${esc(e.app||'')} · ${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}</small></span></div>`}).join('');
+}
+async function openNotifDialog(){
+  if(!FB.user){await infoDlg('Notificações do banco','<p>Esse recurso precisa que você esteja conectado com e-mail e senha.</p>');return}
+  if(!S.inbox){
+    openDlg(`<h2>Lançamentos pelas notificações</h2>
+      <p class="muted" style="margin-top:0">Quando o app do banco avisar uma compra ou um Pix no seu Android, o lançamento entra sozinho no Âncora. Funciona com um app gratuito de automação, o MacroDroid, que repassa a notificação para cá.</p>
+      <p class="muted" style="font-size:13px">O extrato continua sendo a fonte oficial: quando você importar o extrato, os lançamentos que vieram pela notificação são trocados pelos do extrato, sem duplicar.</p>
+      <div class="dlg-act"><button class="btn" id="ntNo">Agora não</button><button class="btn primary" id="ntOn">Ativar</button></div>`,()=>{
+      $('#ntNo').onclick=closeDlg;
+      $('#ntOn').onclick=async()=>{$('#ntOn').disabled=true;if(await activateInbox())openNotifDialog();else $('#ntOn').disabled=false};
+    });return;
+  }
+  openDlg(`<h2>Lançamentos pelas notificações</h2>
+    <p class="muted" style="margin-top:0">Configure no MacroDroid, no celular Android onde os apps dos bancos estão instalados:</p>
+    <ol class="steps nt-steps">
+      <li>Instale o <b>MacroDroid</b> pela Play Store e abra.</li>
+      <li>Toque em <b>Adicionar macro</b>. Em <b>Gatilhos</b>, escolha <b>Notificação → Notificação recebida</b>, selecione os apps dos seus bancos e deixe <b>qualquer conteúdo</b>. Permita o acesso às notificações quando pedir.</li>
+      <li>Em <b>Ações</b>, escolha <b>Conectividade → Requisição HTTP</b>. Método <b>POST</b>, cole a <b>URL</b> abaixo.</li>
+      <li>Na parte do conteúdo (corpo), escolha o tipo <b>application/json</b> e cole o <b>Corpo</b> abaixo.</li>
+      <li>Salve a macro com o nome <b>Âncora</b> e deixe ativada.</li>
+    </ol>
+    <div class="field"><label for="ntUrl">URL</label><div class="cp"><input id="ntUrl" readonly value="${esc(inboxURL())}"><button class="btn small" data-cp="ntUrl">Copiar</button></div></div>
+    <div class="field"><label for="ntBody">Corpo</label><div class="cp"><textarea id="ntBody" readonly rows="3">${esc(INBOX_BODY)}</textarea><button class="btn small" data-cp="ntBody">Copiar</button></div></div>
+    <p class="muted" style="font-size:13px">Este endereço é só seu. Não compartilhe: quem tiver o endereço consegue enviar lançamentos para a sua conta (mas não consegue ver nada).</p>
+    <div class="dlg-act" style="justify-content:flex-start"><button class="btn small" id="ntTest">Enviar teste</button><button class="btn small" id="ntNew">Gerar endereço novo</button><button class="btn small danger" id="ntOff">Desativar</button></div>
+    <h3 style="margin-top:14px">Últimas notificações</h3><div id="ntLog">${notifLogHTML()}</div>
+    <div class="dlg-act"><button class="btn primary" id="ntClose">Fechar</button></div>`,()=>{
+    $('#ntClose').onclick=closeDlg;
+    dlg.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{const el=$('#'+b.dataset.cp);try{await navigator.clipboard.writeText(el.value)}catch(e){el.select();document.execCommand&&document.execCommand('copy')}toast('Copiado')});
+    $('#ntTest').onclick=async()=>{
+      try{const r=await fetch(inboxURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:INBOX_BODY.replace('[app_name]','Âncora').replace('[notification_title]','Teste Âncora').replace('[notification]','Compra aprovada de R$ 1,23 em TESTE ANCORA')});
+        if(!r.ok)throw new Error(r.status);toast('Teste enviado. Aguarde alguns segundos.')}
+      catch(e){await infoDlg('O teste não chegou','<p>Confira se as regras do Firestore foram atualizadas com a versão nova e publicadas. Se já atualizou, verifique a internet e tente de novo.</p>');openNotifDialog()}
+    };
+    $('#ntNew').onclick=async()=>{if(await askConfirm('Gerar endereço novo','O endereço atual para de funcionar. Depois, troque a URL na macro do MacroDroid.','Gerar novo')){if(await activateInbox())toast('Endereço novo gerado. Atualize a URL no MacroDroid.')}openNotifDialog()};
+    $('#ntOff').onclick=async()=>{if(await askConfirm('Desativar','As notificações deixam de virar lançamentos. Os lançamentos que já entraram continuam.','Desativar',true)){S.inbox=null;persist();startInbox();toast('Desativado')}else openNotifDialog()};
+  });
+}
+
+/* ---------- Saldos automáticos (Open Finance pela Pluggy) ---------- */
+const ofOn=()=>!!(S.of&&S.of.url&&FB.user);
+let ofBusy=false,ofLast=null;
+function relTime(iso){
+  if(!iso)return'';const d=new Date(iso),m=Math.round((Date.now()-d)/60000);
+  if(m<1)return'agora';if(m<60)return`há ${m} min`;
+  const hm=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return localISO(d)===todayISO()?`hoje às ${hm}`:`${pad(d.getDate())}/${pad(d.getMonth()+1)} às ${hm}`;
+}
+async function ofCall(path,body){
+  const tok=await FB.user.getIdToken();
+  let r;
+  try{r=await fetch(S.of.url.replace(/\/+$/,'')+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new Error('Não foi possível falar com o intermediário. Confira o endereço e a internet.')}
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.message||`O intermediário respondeu com erro (${r.status}).`);
+  return j;
+}
+const ofIsCard=p=>p.type==='CREDIT'||/CREDIT_CARD/.test(p.subtype||'');
+function ofLabel(p){
+  const nm=p.marketingName||p.name||'Conta';const fin=String(p.number||'').replace(/\D/g,'').slice(-4);
+  return `${nm}${fin?' · final '+fin:''}`;
+}
+function ofKind(p){return ofIsCard(p)?'Cartão de crédito':/SAVINGS/.test(p.subtype||'')?'Poupança':'Conta corrente'}
+function ofGuessBank1(p,res){const it=(res.items||[]).find(i=>i.id===p.itemId);return detectBank({fileName:[p.bankName,p.marketingName,p.name,it&&it.connector&&it.connector.name].filter(Boolean).join(' ')})}
+function ofGuessBank(p,res){
+  const own=ofGuessBank1(p,res);if(own)return own;
+  const sib=[...new Set((res.accounts||[]).filter(x=>x.itemId===p.itemId&&x.id!==p.id).map(x=>ofGuessBank1(x,res)).filter(Boolean))];
+  if(sib.length===1)return sib[0];
+  const linked=S.accounts.find(a=>a.pluggyId&&(res.accounts||[]).some(x=>x.id===a.pluggyId&&x.itemId===p.itemId)&&a.bank);
+  return linked?linked.bank:'';
+}
+function ofApply(res){
+  const now=new Date().toISOString();let n=0;
+  for(const p of res.accounts||[]){
+    const a=S.accounts.find(x=>x.pluggyId===p.id);if(!a)continue;
+    const v=Number(p.balance);if(!isFinite(v))continue;
+    const it=(res.items||[]).find(i=>i.id===p.itemId)||{};
+    a.anchorAmt=round2(ofIsCard(p)?-Math.abs(v):v);a.anchorDate=todayISO();a.anchorAt=now;
+    a.ofAt=it.lastUpdatedAt||now;if(p.credit)a.ofCredit=p.credit;n++;
+  }
+  return n;
+}
+async function syncBalances({manual=false,refresh=false}={}){
+  if(!ofOn()||ofBusy)return;ofBusy=true;
+  const btn=$('#ofSync');if(btn){btn.disabled=true;btn.textContent='Atualizando…'}
+  try{
+    const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh});ofLast=res;
+    const n=ofApply(res);
+    S.of.lastSync=new Date().toISOString();
+    S.of.status=(res.items||[]).map(i=>({id:i.id,status:i.status,at:i.lastUpdatedAt,name:i.connector&&i.connector.name,error:i.error}));
+    persist();if(!locked)render();
+    const ign=new Set(S.of.ignore||[]);
+    const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id));
+    const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
+    if(unmapped.length&&(manual||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
+    else if(unmapped.length&&!manual)toast('Há contas novas do banco para ligar: menu ☰ → Saldos automáticos');
+    else if(manual)toast(n?`${n} saldo${n>1?'s':''} atualizado${n>1?'s':''} pelo banco`:'Nenhuma conta ligada ainda');
+    if(stale.length)toast('A autorização de algum banco precisa ser renovada no Meu Pluggy');
+    if(manual&&(res.errors||[]).length)await infoDlg('Algumas conexões falharam',`<p>${(res.errors||[]).map(e=>esc(e.message)).join('<br>')}</p>`);
+  }catch(e){if(manual)await infoDlg('Não foi possível atualizar os saldos',`<p>${esc(e.message)}</p>`);else console.warn(e)}
+  finally{ofBusy=false;const b=$('#ofSync');if(b){b.disabled=false;b.textContent='Atualizar saldos'}}
+}
+function openOfMapDialog(res,list){return new Promise(resolve=>{
+  const picks=list.map(p=>{
+    const bk=ofGuessBank(p,res);const card=ofIsCard(p);
+    const cands=S.accounts.filter(a=>!a.pluggyId&&(a.type==='cartao')===card&&a.type!=='dinheiro');
+    const guess=cands.find(a=>bk&&a.bank===bk&&!a.demo)||null;
+    return {p,bk,card,sel:guess?guess.id:'new'};
+  });
+  openDlg(`<h2>Ligar as contas do banco</h2>
+    <p class="muted" style="margin-top:0">Diga a qual conta do Âncora cada conta que veio do banco corresponde. Depois disso, o saldo dela é atualizado sozinho.</p>
+    <div class="review">${picks.map((x,i)=>`<div class="of-row">
+      <div class="of-src"><b>${esc(ofLabel(x.p))}</b><small class="num">${ofKind(x.p)} · ${x.card?'fatura ':''}${money(Math.abs(Number(x.p.balance)||0))}</small></div>
+      <div class="of-sel"><select data-ofm="${i}" aria-label="Conta do Âncora para ${esc(ofLabel(x.p))}">
+        ${S.accounts.filter(a=>!a.pluggyId&&(a.type==='cartao')===x.card&&a.type!=='dinheiro').map(a=>`<option value="${a.id}" ${x.sel===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}
+        <option value="new" ${x.sel==='new'?'selected':''}>Criar conta nova</option><option value="skip">Não usar</option></select>
+        <select data-ofb="${i}" aria-label="Banco" ${x.sel==='new'?'':'hidden'}>${bankOptions(x.bk)}</select></div></div>`).join('')}</div>
+    <p id="ofErr" style="color:var(--out);margin:8px 0 0"></p>
+    <div class="dlg-act"><button class="btn" id="ofmNo">Depois</button><button class="btn primary" id="ofmGo">Salvar</button></div>`,()=>{
+    dlg.querySelectorAll('[data-ofm]').forEach(s=>s.onchange=()=>{const i=s.dataset.ofm;picks[i].sel=s.value;dlg.querySelector(`[data-ofb="${i}"]`).hidden=s.value!=='new'});
+    dlg.querySelectorAll('[data-ofb]').forEach(s=>s.onchange=()=>{picks[s.dataset.ofb].bk=s.value});
+    $('#ofmNo').onclick=()=>{S.of.mapAsked=true;persist();closeDlg()};
+    $('#ofmGo').onclick=()=>{
+      const used=picks.filter(x=>x.sel!=='new'&&x.sel!=='skip').map(x=>x.sel);
+      if(new Set(used).size!==used.length){$('#ofErr').textContent='Duas contas do banco foram ligadas à mesma conta do Âncora.';return}
+      for(const x of picks){
+        if(x.sel==='skip'){(S.of.ignore||(S.of.ignore=[])).push(x.p.id);continue}
+        let a;
+        if(x.sel==='new'){
+          const bn=BANK[x.bk]?BANK[x.bk].n:(x.p.marketingName||x.p.name||'Banco');
+          a={id:uid(),name:`${bn} ${x.card?'cartão':/SAVINGS/.test(x.p.subtype||'')?'poupança':'conta'}`,type:x.card?'cartao':/SAVINGS/.test(x.p.subtype||'')?'poupanca':'corrente',initial:0,...(x.bk?{bank:x.bk}:{})};
+          S.accounts.push(a);
+        } else a=S.accounts.find(y=>y.id===x.sel);
+        a.pluggyId=x.p.id;if(!a.bank&&x.bk)a.bank=x.bk;
+      }
+      S.of.mapAsked=true;const n=ofApply(res);persist();render();resolve(true);closeDlg();
+      toast(n?`${n} conta${n>1?'s':''} ligada${n>1?'s':''}: saldo atualizado pelo banco`:'Preferências salvas');
+    };
+  },()=>resolve(false));
+})}
+async function openOfDialog(){
+  if(!FB.user){await infoDlg('Saldos automáticos','<p>Esse recurso precisa que você esteja conectado com e-mail e senha.</p>');return}
+  const of=S.of||{};const linked=S.accounts.filter(a=>a.pluggyId);
+  openDlg(`<h2>Saldos automáticos</h2>
+    <p class="muted" style="margin-top:0">O Âncora busca o saldo das suas contas pelo Open Finance (Pluggy), ao abrir o app e a cada 30 minutos de uso.</p>
+    <div class="field"><label for="ofUrl">Endereço do intermediário (Cloudflare)</label><input id="ofUrl" inputmode="url" autocomplete="off" placeholder="https://ancora-pluggy.seu-usuario.workers.dev" value="${esc(of.url||'')}"></div>
+    <div class="field"><label for="ofItems">IDs das conexões da Pluggy (Item ID), um por linha</label><textarea id="ofItems" rows="3" class="of-ta" placeholder="Cole aqui o Item ID de cada conexão do Dashboard da Pluggy">${esc((of.items||[]).join('\n'))}</textarea></div>
+    <p id="ofE" style="color:var(--out);margin:0"></p>
+    ${of.url?`<div class="summary" style="margin-top:10px">
+      <div><span>Última atualização</span><b>${of.lastSync?relTime(of.lastSync):'nunca'}</b></div>
+      ${(of.status||[]).map(s=>`<div><span>Conexão …${esc(String(s.id).slice(-6))}</span><b class="${/LOGIN_ERROR|OUTDATED|WAITING/.test(s.status||'')?'neg':''}">${/LOGIN_ERROR|OUTDATED|WAITING/.test(s.status||'')?'renovar no Meu Pluggy':'ok'}${s.at?' · dados de '+relTime(s.at):''}</b></div>`).join('')}
+    </div>
+    <h3 style="margin-top:12px">Contas ligadas</h3>
+    ${linked.length?`<div class="list">${linked.map(a=>`<div class="li"><div class="l">${badge(bankKey(a))}<span>${esc(a.name)}</span></div><button class="btn small" data-ofun="${a.id}">Desligar</button></div>`).join('')}</div>`:'<p class="muted" style="font-size:14px">Nenhuma conta ligada ainda.</p>'}`:''}
+    <div class="dlg-act" style="flex-wrap:wrap">${of.url?'<button class="btn danger" id="ofOff">Desativar</button><button class="btn" id="ofMap">Ligar contas de novo</button><button class="btn" id="ofRef">Pedir dados novos ao banco</button>':''}<button class="btn" id="ofClose">Fechar</button><button class="btn primary" id="ofSave">${of.url?'Salvar e atualizar':'Conectar'}</button></div>`,()=>{
+    $('#ofClose').onclick=closeDlg;
+    $('#ofSave').onclick=async()=>{
+      const url=$('#ofUrl').value.trim().replace(/\/+$/,'');
+      const items=[...new Set($('#ofItems').value.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean))];
+      if(!/^https:\/\/[^\s/]+\.[^\s/]+/.test(url)){$('#ofE').textContent='Cole o endereço completo do Worker, começando com https://';return}
+      const bad=items.filter(s=>!/^[0-9a-f-]{20,}$/i.test(s));
+      if(bad.length){$('#ofE').textContent='Algum ID não parece um Item ID da Pluggy: '+bad[0];return}
+      const btn=$('#ofSave');btn.disabled=true;btn.textContent='Testando…';
+      const old=S.of;S.of={...(S.of||{}),url,items};
+      try{await ofCall('/status')}catch(e){S.of=old;$('#ofE').textContent=e.message;btn.disabled=false;btn.textContent='Conectar';return}
+      persist();closeDlg();toast('Intermediário conectado');await syncBalances({manual:true});
+    };
+    const off=$('#ofOff');if(off)off.onclick=async()=>{if(await askConfirm('Desativar saldos automáticos','Os saldos deixam de ser atualizados pelo banco. As contas e os lançamentos continuam.','Desativar',true)){S.of=null;S.accounts.forEach(a=>{delete a.pluggyId});persist();render();toast('Saldos automáticos desativados')}else openOfDialog()};
+    const mp=$('#ofMap');if(mp)mp.onclick=async()=>{S.of.ignore=[];S.of.mapAsked=false;persist();closeDlg();await syncBalances({manual:true})};
+    const rf=$('#ofRef');if(rf)rf.onclick=async()=>{closeDlg();await syncBalances({manual:true,refresh:true});toast('Pedido enviado. O banco pode levar alguns minutos; toque em Atualizar saldos daqui a pouco.')};
+    dlg.querySelectorAll('[data-ofun]').forEach(b=>b.onclick=()=>{const a=S.accounts.find(x=>x.id===b.dataset.ofun);if(a){(S.of.ignore||(S.of.ignore=[])).push(a.pluggyId);delete a.pluggyId;persist();render()}openOfDialog()});
+  });
+}
+function ofHeroLine(){
+  if(!ofOn())return'';
+  return `<div class="of-line"><span>${S.of.lastSync?`Saldos do banco atualizados ${relTime(S.of.lastSync)}`:'Saldos do banco ainda não atualizados'}</span><button class="lock-link of-btn" id="ofSync">Atualizar saldos</button></div>`;
+}
+function ofMaybeAuto(){
+  if(!ofOn()||locked)return;
+  const last=S.of.lastSync?Date.parse(S.of.lastSync):0;
+  if(Date.now()-last>30*60*1000)syncBalances({});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(ofMaybeAuto,800)});
+setInterval(()=>{if(document.visibilityState==='visible')ofMaybeAuto()},5*60*1000);
+
+/* ---------- Conta (e-mail e senha), biometria e sincronização ---------- */
+const LK_KEY='ancora:device';
+let LK=(()=>{try{return JSON.parse(localStorage.getItem(LK_KEY))||null}catch(e){return null}})();
+const saveLK=()=>{try{LK?localStorage.setItem(LK_KEY,JSON.stringify(LK)):localStorage.removeItem(LK_KEY)}catch(e){}};
+try{localStorage.removeItem('ancora:lock')}catch(e){}
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function hashPw(pw,salt,iter){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations:iter,hash:'SHA-256'},k,256));
+}
+async function rememberPw(pw){const salt=b64(crypto.getRandomValues(new Uint8Array(16)));LK.salt=salt;LK.iter=150000;LK.hash=await hashPw(pw,salt,150000);saveLK()}
+async function bioAvailable(){try{return !!(window.PublicKeyCredential&&window.isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+async function bioRegister(){
+  const nm=(LK&&LK.email)||'Âncora Finances';
+  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Âncora Finances',id:location.hostname},
+    user:{id:crypto.getRandomValues(new Uint8Array(16)),name:nm,displayName:(LK&&LK.name)||nm},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});
+  LK.bio=b64(cred.rawId);saveLK();
+}
+async function bioVerify(){
+  const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,allowCredentials:[{type:'public-key',id:unb64(LK.bio)}],userVerification:'required',timeout:60000}});
+  if(!a)return false;const ad=new Uint8Array(a.response.authenticatorData);return ad.length>32&&(ad[32]&4)!==0;
+}
+async function enableBio(){
+  try{await bioRegister();toast('Biometria ativada neste aparelho')}
+  catch(e){toast(e&&e.name==='NotAllowedError'?'Biometria cancelada':'Não foi possível ativar a biometria neste aparelho')}
+}
+const FB={auth:null,db:null,user:null,col:null,unsub:null,last:{},first:true,mode:'cloud'};
+let locked=false,lockFails=0,lockUntil=0,hiddenAt=0,skipLockOnce=false,bioBusy=false,justSignedIn=false;const afterUnlock=[];
+const markSVG=()=>$('.logo .mark').innerHTML;
+const BIO_SVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5a8 8 0 0 1 11 0"/><path d="M4.5 11a8 8 0 0 1 1-3M19.5 11a8 8 0 0 0-1-3"/><path d="M8 12a4 4 0 0 1 8 0v1.5"/><path d="M12 12v4M8 15.5V12M16 16.5c0 1.5-.5 3-1.5 4.2M8.4 19.5A9 9 0 0 1 8 17"/></svg>';
+function hideApp(){locked=true;document.body.classList.add('is-locked');if(!$('#drawer').hidden){$('#drawer').classList.remove('open');$('#drawer').hidden=true}if(dlg.open)closeDlg();$('#lock').hidden=false}
+function greet(){const h=new Date().getHours();return (h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+(LK&&LK.name?`, ${esc(LK.name)}`:'')}
+function lockScreen(html){$('#lock').innerHTML=`<div class="lock-in setup"><span class="mark lock-mark" aria-hidden="true">${markSVG()}</span>${html}</div>`}
+function fbErr(e){
+  const c=(e&&e.code)||'';
+  const m={'auth/invalid-email':'Esse e-mail não parece válido.','auth/user-not-found':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/invalid-login-credentials':'E-mail ou senha incorretos.',
+    'auth/email-already-in-use':'Já existe uma conta com esse e-mail. Use Entrar.','auth/weak-password':'Senha fraca. Use pelo menos 6 caracteres com letras e números.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.',
+    'auth/network-request-failed':'Sem conexão com a internet. Verifique e tente de novo.','auth/user-disabled':'Esta conta foi desativada.','auth/requires-recent-login':'Por segurança, entre de novo e repita a operação.'};
+  return m[c]||'Não foi possível concluir. Tente de novo.';
+}
+function validPw(a,b){
+  if(a.length<6)return 'A senha precisa ter pelo menos 6 caracteres.';
+  if(!/[a-zA-Z]/.test(a)||!/\d/.test(a))return 'Use letras e números na senha.';
+  if(b!=null&&a!==b)return 'As duas senhas estão diferentes.';
+  return '';
+}
+/* Tela de entrar / criar conta */
+function showLogin(mode,msg){
+  hideApp();mode=mode||'entrar';
+  const isNew=mode==='criar';
+  lockScreen(`<h1>${isNew?'Criar sua conta':'Entrar'}</h1>
+    <p class="lock-msg">${msg?esc(msg):isNew?'Com uma conta, seus dados aparecem no celular e no computador.':'Use seu e-mail e senha para ver suas finanças em qualquer aparelho.'}</p>
+    <div class="seg auth-tabs" role="group"><button type="button" id="tEnt" aria-pressed="${!isNew}">Entrar</button><button type="button" id="tNew" aria-pressed="${isNew}">Criar conta</button></div>
+    <form class="setup-form" id="authForm" novalidate>
+      ${isNew?`<label for="auName">Seu nome</label><input id="auName" autocomplete="given-name" placeholder="Como podemos te chamar">`:''}
+      <label for="auEmail">E-mail</label><input id="auEmail" type="email" autocomplete="username" inputmode="email" placeholder="voce@email.com" value="${esc((LK&&LK.email)||'')}">
+      <label for="auPw">Senha</label><input id="auPw" type="password" autocomplete="${isNew?'new-password':'current-password'}" placeholder="${isNew?'Mínimo 6, com letras e números':'Sua senha'}">
+      ${isNew?`<label for="auPw2">Repita a senha</label><input id="auPw2" type="password" autocomplete="new-password">`:''}
+      <p class="lock-msg bad" id="auErr" role="alert"></p>
+      <button class="btn primary" id="auGo" type="submit">${isNew?'Criar conta':'Entrar'}</button>
+    </form>
+    ${isNew?'':`<button class="lock-link" id="auForgot">Esqueci a senha</button>`}`);
+  $('#tEnt').onclick=()=>showLogin('entrar');$('#tNew').onclick=()=>showLogin('criar');
+  const f=$('#auForgot');if(f)f.onclick=()=>forgotPassword($('#auEmail').value.trim());
+  $('#authForm').onsubmit=async e=>{
+    e.preventDefault();const err=$('#auErr'),go=$('#auGo');err.textContent='';
+    const email=$('#auEmail').value.trim(),pw=$('#auPw').value;
+    if(!/^\S+@\S+\.\S+$/.test(email)){err.textContent='Digite um e-mail válido.';return}
+    if(isNew){const v=validPw(pw,$('#auPw2').value);if(v){err.textContent=v;return}}
+    else if(!pw){err.textContent='Digite sua senha.';return}
+    go.disabled=true;go.textContent=isNew?'Criando…':'Entrando…';
+    try{
+      justSignedIn=true;
+      if(isNew){
+        const name=$('#auName').value.trim();
+        const cr=await FB.auth.createUserWithEmailAndPassword(email,pw);
+        if(name)await cr.user.updateProfile({displayName:name});
+        try{await cr.user.sendEmailVerification()}catch(_){}
+        LK={uid:cr.user.uid,email,name:name||'',after:0};await rememberPw(pw);
+        startSync(cr.user);
+      } else {
+        const cr=await FB.auth.signInWithEmailAndPassword(email,pw);
+        LK={...(LK&&LK.uid===cr.user.uid?LK:{after:0}),uid:cr.user.uid,email,name:cr.user.displayName||((LK&&LK.uid===cr.user.uid)?LK.name:'')||''};await rememberPw(pw);
+        startSync(cr.user);
+      }
+    }catch(ex){justSignedIn=false;err.textContent=fbErr(ex);go.disabled=false;go.textContent=isNew?'Criar conta':'Entrar'}
+  };
+  setTimeout(()=>{const i=isNew?$('#auName'):($('#auEmail').value?$('#auPw'):$('#auEmail'));i&&i.focus()},60);
+}
+async function forgotPassword(email){
+  email=email||(LK&&LK.email)||'';
+  const v=await askText('Recuperar senha','Seu e-mail',email,'Enviar e-mail');if(v===null)return;
+  if(!/^\S+@\S+\.\S+$/.test(v.trim())){toast('Digite um e-mail válido.');return}
+  try{await FB.auth.sendPasswordResetEmail(v.trim());await infoDlg('E-mail enviado',`<p>Enviamos um link para <b>${esc(v.trim())}</b>. Abra o e-mail, crie a senha nova e depois entre no app com ela. Se não encontrar, olhe também a caixa de spam.</p>`)}
+  catch(ex){toast(fbErr(ex))}
+}
+/* Tela de desbloqueio (sessão já aberta neste aparelho) */
+const SESS_KEY='ancora:sessao';
+function sessionUnlocked(u){try{return !!u&&sessionStorage.getItem(SESS_KEY)===u.uid}catch(e){return false}}
+function lockNow(){
+  try{sessionStorage.removeItem(SESS_KEY)}catch(e){}
+  if(!FB.user)return showLogin();
+  hideApp();drawUnlock('');
+  if(LK&&LK.bio)setTimeout(tryBio,350);
+}
+function drawUnlock(msg,bad){
+  lockScreen(`<h1>${greet()}</h1>
+    <p class="lock-msg ${bad?'bad':''}" id="lockMsg" role="status">${msg?esc(msg):esc((LK&&LK.email)||'')}</p>
+    ${LK&&LK.bio?`<button class="btn primary lock-bio" id="lockBio">${BIO_SVG}<span>Entrar com biometria</span></button><p class="or">ou use sua senha</p>`:''}
+    <form class="lock-form ${bad?'shake':''}" id="unForm"><input id="lockPw" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha"><button class="btn ${LK&&LK.bio?'':'primary'}" id="lockGo" type="submit">Entrar</button></form>
+    <button class="lock-link" id="lockForgot">Esqueci a senha</button>
+    <button class="lock-link muted-link" id="lockOther">Entrar com outra conta</button>`);
+  $('#unForm').onsubmit=e=>{e.preventDefault();submitUnlock($('#lockPw').value)};
+  if(LK&&LK.bio)$('#lockBio').onclick=tryBio;
+  $('#lockForgot').onclick=()=>forgotPassword();
+  $('#lockOther').onclick=async()=>{if(await askConfirm('Entrar com outra conta','Você vai sair desta conta neste aparelho. Seus dados continuam guardados na conta.','Sair da conta'))signOutAll()};
+  setTimeout(()=>{if(locked&&!bioBusy){const i=$('#lockPw');i&&i.focus()}},LK&&LK.bio?900:60);
+}
+async function submitUnlock(pw){
+  if(!locked||!pw)return;
+  if(Date.now()<lockUntil){$('#lockMsg').textContent=`Muitas tentativas. Aguarde ${Math.ceil((lockUntil-Date.now())/1000)} segundos.`;return}
+  let ok=LK&&LK.hash&&(await hashPw(pw,LK.salt,LK.iter))===LK.hash;
+  if(!ok&&navigator.onLine&&FB.user){
+    try{await FB.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(FB.user.email,pw));ok=true;await rememberPw(pw)}catch(e){}
+  }
+  if(ok)return unlock();
+  lockFails++;
+  if(lockFails>=5){lockUntil=Date.now()+30000*(lockFails-4);drawUnlock(`Senha incorreta. Aguarde ${30*(lockFails-4)} segundos.`,true)}
+  else drawUnlock('Senha incorreta. Tente de novo.',true);
+}
+async function tryBio(){
+  if(!locked||!LK||!LK.bio||bioBusy)return;bioBusy=true;
+  try{if(await bioVerify())unlock()}catch(e){const m=$('#lockMsg');if(m&&locked)m.textContent='Use a senha ou toque em Entrar com biometria para tentar de novo.'}
+  bioBusy=false;
+}
+function unlock(){
+  try{if(FB.user)sessionStorage.setItem(SESS_KEY,FB.user.uid)}catch(e){}
+  locked=false;lockFails=0;hiddenAt=0;
+  $('#lock').hidden=true;$('#lock').innerHTML='';document.body.classList.remove('is-locked');render();
+  while(afterUnlock.length)afterUnlock.shift()();
+  setTimeout(ofMaybeAuto,600);
+}
+async function offerBioThenUnlock(){
+  if(LK&&!LK.bio&&await bioAvailable()){
+    lockScreen(`<h1>Entrar com biometria?</h1>
+      <p class="lock-msg">Use a digital ou o rosto para abrir o Âncora neste aparelho sem digitar a senha. O aparelho pode perguntar se quer criar uma chave de acesso: confirme.</p>
+      <div class="setup-form"><button class="btn primary" id="boYes">${BIO_SVG}<span>Ativar biometria</span></button><button class="btn" id="boNo">Agora não</button></div>`);
+    $('#boYes').onclick=async()=>{await enableBio();unlock()};
+    $('#boNo').onclick=()=>{unlock();toast('Você pode ativar a biometria pelo menu, em Conta e acesso.')};
+  } else unlock();
+}
+async function signOutAll(){
+  try{sessionStorage.removeItem(SESS_KEY)}catch(e){}
+  try{if(FB.inboxUnsub)FB.inboxUnsub()}catch(e){}
+  try{if(FB.unsub)FB.unsub();FB.unsub=null}catch(e){}
+  try{if(FB.db&&FB.db.clearPersistence){await FB.auth.signOut();try{await FB.db.terminate();await FB.db.clearPersistence()}catch(_){}}else await FB.auth.signOut()}catch(e){}
+  FB.user=null;FB.last={};FB.first=true;S={accounts:[],tx:[],budgets:{},rules:{},fixed:[]};
+  const email=LK&&LK.email;LK={email,after:0};saveLK();
+  try{localStorage.removeItem(LS_KEY)}catch(e){}
+  location.reload();
+}
+/* Sincronização com o Firestore */
+const metaOf=X=>({accounts:X.accounts||[],budgets:X.budgets||{},rules:X.rules||{},fixed:X.fixed||[],lastBackup:X.lastBackup||null,of:X.of||null,inbox:X.inbox||null,notifLog:X.notifLog||[]});
+function snapToState(snap){
+  const next={accounts:[],tx:[],budgets:{},rules:{},fixed:[],lastBackup:null,of:null,inbox:null,notifLog:[]},last={};
+  snap.forEach(d=>{const v=d.data()||{};
+    if(d.id==='meta'){Object.assign(next,metaOf(v));last.meta=JSON.stringify(metaOf(v))}
+    else if(d.id.startsWith('tx-')){const it=v.items||[];next.tx.push(...it);last[d.id]=JSON.stringify(it)}});
+  return {next,last};
+}
+function startSync(user){
+  FB.user=user;FB.first=true;
+  FB.col=FB.db.collection('users').doc(user.uid).collection('data');
+  if(FB.unsub)FB.unsub();
+  setStatus('loading');
+  FB.unsub=FB.col.onSnapshot(snap=>{
+    const {next,last}=snapToState(snap);
+    if(FB.first){
+      FB.first=false;
+      const local=loadLocal();const localHas=local&&((local.tx||[]).length||(local.accounts||[]).length||(local.fixed||[]).length);
+      if(localHas&&!snap.size){
+        S={accounts:[],budgets:{},rules:{},fixed:[],...local};FB.last={};flush();try{localStorage.removeItem(LS_KEY)}catch(e){}
+        toast('Os dados deste aparelho foram enviados para a sua conta');
+      } else if(localHas&&snap.size){
+        S=next;FB.last=last;
+        afterUnlock.push(()=>chooseData(local));
+      } else {S=next;FB.last=last}
+      setStatus(snap.metadata&&snap.metadata.fromCache?'offline':'synced');
+      pickDefaultMonth();
+      if(migrateBanks())persist();
+      startInbox();
+      if(justSignedIn){justSignedIn=false;offerBioThenUnlock()}
+      else if(sessionUnlocked(user))unlock();
+      else lockNow();
+      return;
+    }
+    const changed=Object.keys({...last,...FB.last}).some(k=>last[k]!==FB.last[k]);
+    setStatus(snap.metadata&&snap.metadata.hasPendingWrites?'saving':snap.metadata&&snap.metadata.fromCache?'offline':'synced');
+    if(!changed)return;
+    if(store.timer){return}
+    S=next;FB.last=last;startInbox();if(!locked)render();
+  },err=>{console.error(err);setStatus('error')});
+}
+async function chooseData(local){
+  const nL=(local.tx||[]).length,nC=S.tx.length;
+  const keepCloud=await askConfirm('Qual versão usar?',`Este aparelho tem ${nL} lançamentos guardados de antes, e a sua conta tem ${nC}. Normalmente a versão da conta é a mais completa.`,`Usar a da conta (${nC})`);
+  if(!keepCloud){
+    const sure=await askConfirm('Substituir os dados da conta?',`Os ${nC} lançamentos da conta serão trocados pelos ${nL} deste aparelho, em todos os aparelhos.`,'Substituir',true);
+    if(sure){S={accounts:[],budgets:{},rules:{},fixed:[],...local};persist();render();toast('Dados deste aparelho enviados para a conta')}
+  }
+  try{localStorage.removeItem(LS_KEY)}catch(e){}
+}
+/* Conta e acesso (menu) */
+async function openSecurityDialog(){
+  if(!FB.user)return;
+  const bioOk=await bioAvailable();
+  openDlg(`<h2>Conta e acesso</h2>
+    <div class="sec-row"><div><b>${esc(LK.name||'Sua conta')}</b><small>${esc(FB.user.email)}${FB.user.emailVerified?' · e-mail confirmado':' · e-mail não confirmado'}</small></div><div class="sec-act">${FB.user.emailVerified?'':'<button class="btn small" id="sVer">Reenviar confirmação</button>'}</div></div>
+    <div class="sec-row"><div><b>Senha</b><small>Usada para entrar em qualquer aparelho</small></div><div class="sec-act"><button class="btn small" id="sPw">Alterar senha</button></div></div>
+    <div class="sec-row"><div><b>Biometria neste aparelho</b><small>${bioOk?(LK.bio?'Ativa: entre com a digital ou o rosto':'Entre com a digital ou o rosto, sem digitar a senha'):'Este aparelho ou navegador não oferece biometria para apps da web'}</small></div><div class="sec-act">${bioOk?(LK.bio?'<button class="btn small" id="sBioOff">Desativar</button>':'<button class="btn small primary" id="sBioOn">Ativar</button>'):''}</div></div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">A senha ou a biometria são pedidas quando você abre o app de novo depois de fechá-lo. Trocar de aba ou bloquear a tela do celular não pede de novo.</p>
+    <div class="field"><label for="sName">Seu nome</label><input id="sName" value="${esc(LK.name||'')}" placeholder="Seu nome"></div>
+    <div class="dlg-act"><button class="btn danger" id="sOut">Sair da conta</button><button class="btn" id="sClose">Fechar</button></div>`,()=>{
+    $('#sClose').onclick=closeDlg;
+    const sv=$('#sVer');if(sv)sv.onclick=async()=>{try{await FB.user.sendEmailVerification();toast('E-mail de confirmação enviado')}catch(e){toast(fbErr(e))}};
+    $('#sPw').onclick=changePassword;
+    const bon=$('#sBioOn');if(bon)bon.onclick=async()=>{await enableBio();openSecurityDialog()};
+    const boff=$('#sBioOff');if(boff)boff.onclick=()=>{delete LK.bio;saveLK();toast('Biometria desativada neste aparelho');openSecurityDialog()};
+    $('#sName').onchange=async()=>{LK.name=$('#sName').value.trim();saveLK();try{await FB.user.updateProfile({displayName:LK.name})}catch(e){}toast('Nome salvo')};
+    $('#sOut').onclick=async()=>{if(await askConfirm('Sair da conta','Seus dados continuam guardados na conta. Para ver de novo neste aparelho, entre com e-mail e senha.','Sair da conta'))signOutAll()};
+  });
+}
+function changePassword(){
+  openDlg(`<h2>Alterar senha</h2>
+    <div class="field"><label for="cp0">Senha atual</label><input id="cp0" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="cp1">Nova senha</label><input id="cp1" type="password" autocomplete="new-password" placeholder="Mínimo 6, com letras e números"></div>
+    <div class="field"><label for="cp2">Repita a nova senha</label><input id="cp2" type="password" autocomplete="new-password"></div>
+    <p id="cpErr" style="color:var(--out);margin:0"></p>
+    <div class="dlg-act"><button class="btn" id="cpNo">Cancelar</button><button class="btn primary" id="cpYes">Salvar senha</button></div>`,()=>{
+    $('#cpNo').onclick=closeDlg;
+    $('#cpYes').onclick=async()=>{
+      const a=$('#cp0').value,b=$('#cp1').value,c=$('#cp2').value;const v=validPw(b,c);if(v){$('#cpErr').textContent=v;return}
+      try{await FB.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(FB.user.email,a));await FB.user.updatePassword(b);await rememberPw(b);closeDlg();toast('Senha alterada em todos os aparelhos')}
+      catch(e){$('#cpErr').textContent=(e&&(e.code==='auth/wrong-password'||e.code==='auth/invalid-credential'||e.code==='auth/invalid-login-credentials'))?'A senha atual está incorreta.':fbErr(e)}
+    };
+  });
+}
+/* Sem servidor configurado: modo só neste aparelho */
+function showNoConfig(){
+  hideApp();
+  lockScreen(`<h1>Falta conectar a conta</h1>
+    <p class="lock-msg">Para entrar com e-mail e senha e ver os mesmos dados no celular e no computador, o arquivo <b>firebase-config.js</b> precisa ser preenchido.</p>
+    <div class="setup-form"><button class="btn primary" id="ncFix">Atualizar o app</button><button class="btn" id="ncLocal">Usar só neste aparelho por enquanto</button></div>
+    <p class="setup-note">Seus dados deste aparelho não são apagados ao atualizar.</p>`);
+  $('#ncFix').onclick=refreshApp;
+  $('#ncLocal').onclick=()=>{FB.mode='local';const local=loadLocal();if(local)S={accounts:[],budgets:{},rules:{},fixed:[],...local};setStatus(hasData()?'local':'');pickDefaultMonth();unlock()};
+}
+async function refreshApp(){
+  try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}}catch(e){}
+  try{if(window.caches){for(const k of await caches.keys())if(k!=='caixa-share')await caches.delete(k)}}catch(e){}
+  location.replace(location.pathname+'?atualizado='+Date.now());
+}
+function loadScriptOnce(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s)})}
+async function boot(){
+  hideApp();lockScreen(`<h1>Âncora <span class="logo-sub">Finances</span></h1><p class="lock-msg">Carregando…</p>`);
+  const okCfg=c=>!!(c&&c.apiKey&&!/COLE|AQUI/i.test(c.apiKey));
+  if(!okCfg(window.ANCORA_FIREBASE)){
+    try{await loadScriptOnce('firebase-config.js?v='+Date.now())}catch(e){}
+  }
+  const cfg=window.ANCORA_FIREBASE;
+  if(!okCfg(cfg)){showNoConfig();return}
+  try{
+    if(!(window.firebase&&firebase.firestore)){for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await loadScriptOnce(f)}
+    if(!firebase.apps.length)firebase.initializeApp(cfg);
+    FB.auth=firebase.auth();FB.db=firebase.firestore();
+    try{await FB.db.enablePersistence({synchronizeTabs:true})}catch(e){}
+  }catch(e){lockScreen(`<h1>Sem conexão</h1><p class="lock-msg">Não foi possível carregar o app. Abra com internet uma vez e tente de novo.</p><div class="setup-form"><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div>`);return}
+  FB.auth.onAuthStateChanged(u=>{
+    if(!u){FB.user=null;if(FB.unsub){FB.unsub();FB.unsub=null}showLogin();return}
+    if(FB.user&&FB.user.uid===u.uid){FB.user=u;return}
+    if(justSignedIn)return;
+    if(!LK||LK.uid!==u.uid){LK={...(LK||{}),uid:u.uid,email:u.email,name:u.displayName||'',after:LK&&LK.after!=null?LK.after:0};saveLK()}
+    startSync(u);
+  });
+}
+
+
+/* ---------- Puxar para atualizar (sem recarregar a página) ---------- */
+let ptrBusy=false;
+async function refreshData(){
+  if(ptrBusy||locked)return;ptrBusy=true;
+  const el=$('#ptr');el.classList.add('spin');el.style.transform='translate(-50%,12px)';
+  try{
+    const jobs=[];
+    if(typeof ofOn==='function'&&ofOn())jobs.push(syncBalances({}));
+    if(FB.user&&S.inbox)jobs.push(processInbox());
+    if(store.timer){clearTimeout(store.timer);jobs.push(flush())}
+    await Promise.race([Promise.allSettled(jobs),new Promise(r=>setTimeout(r,12000))]);
+    render();toast(ofOn&&ofOn()?'Saldos e lançamentos atualizados':'Atualizado');
+  }finally{ptrBusy=false;el.classList.remove('spin');el.style.transform='';el.style.opacity=''}
+}
+(()=>{
+  let y0=null,dy=0,ok=false;const el=$('#ptr'),MAX=90,TRIG=70;
+  const blocked=t=>locked||dlg.open||!$('#drawer').hidden||(t&&t.closest&&t.closest('.review,.bk-chips,.tabs,input,select,textarea,.drawer,.lock'));
+  window.addEventListener('touchstart',e=>{if(e.touches.length!==1||window.scrollY>0||blocked(e.target)){y0=null;return}y0=e.touches[0].clientY;dy=0;ok=false},{passive:true});
+  window.addEventListener('touchmove',e=>{
+    if(y0==null)return;dy=e.touches[0].clientY-y0;
+    if(dy<=0||window.scrollY>0){el.style.transform='';el.style.opacity='';return}
+    const d=Math.min(MAX,dy*0.5);ok=d>=TRIG*0.6;
+    el.style.opacity=String(Math.min(1,d/40));el.style.transform=`translate(-50%,${d-40}px) rotate(${d*4}deg)`;
+    el.classList.toggle('ready',ok);
+  },{passive:true});
+  window.addEventListener('touchend',()=>{if(y0==null)return;y0=null;el.classList.remove('ready');if(ok&&!ptrBusy)refreshData();else{el.style.transform='';el.style.opacity=''}});
+})();
+
+boot();
+checkShared();
+</script>
+</body>
+</html>
