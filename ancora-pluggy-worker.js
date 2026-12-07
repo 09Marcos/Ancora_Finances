@@ -2,6 +2,8 @@
 // Guarda o Client ID e o Client Secret da Pluggy longe do código público do app
 // e só responde para a sua conta do Âncora (login do Firebase com o e-mail permitido).
 //
+// Rotas: /status, /balances (saldos), /connect-token (abre o Pluggy Connect dentro do app).
+//
 // Variáveis no Cloudflare (Settings → Variables and Secrets):
 //   PLUGGY_CLIENT_ID      (Secret)  Client ID da aplicação no dashboard.pluggy.ai
 //   PLUGGY_CLIENT_SECRET  (Secret)  Client Secret da aplicação
@@ -41,6 +43,19 @@ export default {
       if (url.pathname.endsWith('/status')) {
         await pluggyAuth(env);
         return json({ ok: true, email: user.email });
+      }
+
+      if (url.pathname.endsWith('/connect-token') && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const itemId = typeof body.itemId === 'string' && /^[0-9a-f-]{20,}$/i.test(body.itemId) ? body.itemId : undefined;
+        const tok = await pluggy(env, 'POST', '/connect_token', itemId ? { itemId } : {});
+        let connectorId = null;
+        try {
+          const c = await pluggy(env, 'GET', '/connectors?name=' + encodeURIComponent('MeuPluggy'));
+          const hit = (c.results || []).find(x => String(x.name || '').replace(/\s/g, '').toLowerCase() === 'meupluggy');
+          if (hit) connectorId = hit.id;
+        } catch (e) {}
+        return json({ accessToken: tok.accessToken, connectorId });
       }
 
       if (url.pathname.endsWith('/balances') && request.method === 'POST') {
