@@ -2268,7 +2268,7 @@ function ofApply(res){
     const a=S.accounts.find(x=>x.pluggyId===p.id);if(!a)continue;
     const v=Number(p.balance);if(!isFinite(v))continue;
     const it=(res.items||[]).find(i=>i.id===p.itemId)||{};
-    a.anchorAmt=round2(ofIsCard(p)?-Math.abs(v):v);a.anchorDate=todayISO();a.anchorAt=now;
+    a.anchorAmt=round2(ofIsCard(p)?-Math.abs(v):v);a.anchorDate=todayISO();a.anchorAt=now;a.ofBal=round2(v);
     a.ofAt=it.lastUpdatedAt||now;if(p.credit)a.ofCredit=p.credit;if(ofIsCard(p)){if(Array.isArray(p.bills)){a.pbillsOk=true;a.pbills=p.bills.map(b=>({id:b.id,due:String(b.dueDate).slice(0,10),total:round2(Math.abs(Number(b.total)||0)),min:b.min})).filter(b=>b.due).sort((x,y)=>x.due<y.due?-1:1).slice(-12)}else snapBill(a,p)}n++;
   }
   return n;
@@ -2287,11 +2287,12 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
   ofBusy=true;
   const btn=$('#ofSync');if(btn){btn.disabled=true;btn.textContent='Atualizando…'}
   try{
-    const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh,txFrom:ofTxFrom(),txAccounts:S.accounts.map(a=>a.pluggyId).filter(Boolean)});ofLast=res;
+    const wantTx=manual||connect||pull||!S.of.txAt||Date.now()-Date.parse(S.of.txAt)>15*60*1000;
+    const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh,txFrom:wantTx?ofTxFrom():null,txAccounts:S.accounts.map(a=>a.pluggyId).filter(Boolean)});ofLast=res;
     const relinked=ofPreferFresh(res);
     ofDedupe(res);
     const n=ofApply(res);
-    const nt=ofImportTx(res);if(res.transactions)S.of.txSync=todayISO();
+    const nt=ofImportTx(res);if(wantTx&&res.transactions){S.of.txSync=todayISO();S.of.txAt=new Date().toISOString()}
     fxReconcile();
     S.of.lastSync=new Date().toISOString();
     if(relinked&&!ofQueued)ofQueued={manual:false,refresh:false,pull:false,connect:false};
@@ -2302,12 +2303,12 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
     const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
     const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
     if(unmapped.length&&ofUniq(res,unmapped).length&&(manual||connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
-    else if(unmapped.length&&ofUniq(res,unmapped).length&&!manual)toast('Há contas novas do banco para ligar: Bancos → Gerenciar conexões');
+    else if(unmapped.length&&ofUniq(res,unmapped).length&&!manual&&!S.of.mapAsked)toast('Há contas novas do banco para ligar: Bancos → Gerenciar conexões');
     else if(manual)toast(n?`${n} saldo${n>1?'s':''} atualizado${n>1?'s':''} pelo banco`:'Nenhuma conta ligada ainda');
-    if(stale.length)toast('A autorização de algum banco precisa ser renovada: Bancos → Gerenciar conexões');
+    if(stale.length&&(manual||!S.of.staleToast||Date.now()-S.of.staleToast>6*3600e3)){S.of.staleToast=Date.now();toast('A autorização de algum banco precisa ser renovada: Bancos → Gerenciar conexões')}
     const errs=[...new Set((res.errors||[]).map(e=>String(e.message||'')).filter(m=>m&&!/^Lançamentos:/.test(m)))];
     const txErr=res.txError||((res.errors||[]).find(e=>/^Lançamentos:/.test(e.message||''))||{}).message;
-    if(txErr){S.of.txError=String(txErr).slice(0,300);console.warn('Lançamentos:',txErr);if(manual)toast('Saldos ok. Os lançamentos do banco não vieram desta vez.')}else if(res.transactions)S.of.txError=null;
+    if(!wantTx){}else if(txErr){S.of.txError=String(txErr).slice(0,300);console.warn('Lançamentos:',txErr);if(manual)toast('Saldos ok. Os lançamentos do banco não vieram desta vez.')}else if(res.transactions)S.of.txError=null;
     if(manual&&errs.length)await infoDlg('Algumas conexões falharam',`<p>${errs.map(esc).join('<br>')}</p>`);
   }catch(e){if(manual)await infoDlg('Não foi possível atualizar os saldos',`<p>${esc(e.message)}</p>`);else console.warn(e)}
   finally{ofBusy=false;const b=$('#ofSync');if(b){b.disabled=false;b.textContent='Atualizar saldos'}if(ofQueued){const q=ofQueued;ofQueued=null;setTimeout(()=>syncBalances(q),300)}}
@@ -2374,7 +2375,7 @@ async function openOfDialog(){
   if(!FB.user){await infoDlg('Saldos automáticos','<p>Esse recurso precisa que você esteja conectado com e-mail e senha.</p>');return}
   const of=S.of||{};const linked=S.accounts.filter(a=>a.pluggyId);
   openDlg(`<h2>${of.url?'Bancos conectados':'Saldos automáticos'}</h2>
-    <p class="muted" style="margin-top:0">${of.url?'Estas contas recebem o saldo direto do banco pelo Open Finance: ao abrir o app, ao puxar a tela para baixo e a cada 30 minutos de uso. Para incluir outro banco, toque em Conectar banco.':'O Âncora busca o saldo das suas contas pelo Open Finance (Pluggy). Cole abaixo o endereço do intermediário para começar.'}</p>
+    <p class="muted" style="margin-top:0">${of.url?'Estas contas recebem o saldo direto do banco pelo Open Finance: a cada 1 minuto enquanto o app está aberto. Para incluir outro banco, toque em Conectar banco.':'O Âncora busca o saldo das suas contas pelo Open Finance (Pluggy). Cole abaixo o endereço do intermediário para começar.'}</p>
     ${of.url?`<div class="dlg-act" style="justify-content:flex-start;margin:0 0 12px"><button class="btn primary" id="ofConn">+ Conectar banco</button></div>`:''}
     ${of.url?`<div class="of-want"><span class="lbl">O que trazer dos bancos</span>
       <label class="of-ck"><input type="checkbox" id="mConta" ${ofWant().conta?'checked':''}><span><b>Saldo em conta</b><small>Conta corrente e poupança, no Resumo</small></span></label>
@@ -2389,7 +2390,7 @@ async function openOfDialog(){
       ${(of.status||[]).map(s=>`<div><span>Conexão …${esc(String(s.id).slice(-6))}</span><b class="${/LOGIN_ERROR|OUTDATED|WAITING/.test(s.status||'')?'neg':''}">${/LOGIN_ERROR|OUTDATED|WAITING/.test(s.status||'')?`<button class="btn small" data-ofren="${esc(s.id)}">Renovar autorização</button>`:'ok'}${s.at?' · dados de '+relTime(s.at):''}</b></div>`).join('')}
     </div>
     <h3 style="margin-top:12px">Contas ligadas</h3>
-    ${linked.length?`<div class="list">${linked.map(a=>`<div class="li"><div class="l">${badge(bankKey(a))}<span>${esc(a.name)}</span></div><button class="btn small" data-ofun="${a.id}">Desligar</button></div>`).join('')}</div>`:'<p class="muted" style="font-size:14px">Nenhuma conta ligada ainda.</p>'}`:''}
+    ${linked.length?`<div class="list">${linked.map(a=>`<div class="li"><div class="l">${badge(bankKey(a))}<span>${esc(a.name)}<small class="muted" style="display:block;font-size:12px">${a.ofBal!=null?'Pluggy enviou '+money(a.ofBal):'sem dados ainda'}${a.ofAt?' · dados do banco de '+relTime(a.ofAt):''}</small></span></div><button class="btn small" data-ofun="${a.id}">Desligar</button></div>`).join('')}</div>`:'<p class="muted" style="font-size:14px">Nenhuma conta ligada ainda.</p>'}`:''}
     <div class="dlg-act" style="flex-wrap:wrap">${of.url?'<button class="btn danger" id="ofOff">Desativar</button><button class="btn" id="ofMap">Ligar contas de novo</button><button class="btn" id="ofRef">Pedir dados novos ao banco</button>':''}<button class="btn" id="ofClose">Fechar</button><button class="btn ${of.url?'':'primary'}" id="ofSave">${of.url?'Atualizar saldos':'Conectar'}</button></div>`,()=>{
     $('#ofClose').onclick=closeDlg;
     const oc=$('#ofConn');if(oc)oc.onclick=()=>{closeDlg();ofConnectBank()};
@@ -2425,10 +2426,10 @@ function ofHeroLine(){
 function ofMaybeAuto(){
   if(!ofOn()||locked)return;
   const last=S.of.lastSync?Date.parse(S.of.lastSync):0;
-  if(Date.now()-last>30*60*1000)syncBalances({});
+  if(Date.now()-last>55*1000)syncBalances({});
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(ofMaybeAuto,800)});
-setInterval(()=>{if(document.visibilityState==='visible')ofMaybeAuto()},5*60*1000);
+setInterval(()=>{if(document.visibilityState==='visible')ofMaybeAuto()},60*1000);
 
 /* ---------- Conta (e-mail e senha), biometria e sincronização ---------- */
 const LK_KEY='ancora:device';
