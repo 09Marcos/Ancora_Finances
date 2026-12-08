@@ -2173,7 +2173,7 @@ async function ofConnectBank(updateItemId,{fresh=false}={}){
   if(!S.of||!S.of.url){toast('Primeiro informe o endereço do intermediário');return openOfDialog()}
   if(ofConnBusy)return;ofConnBusy=true;
   try{
-    toast('Abrindo a conexão com o banco…');
+    toast(fresh?'Buscando o saldo de agora na Pluggy…':'Abrindo a conexão com o banco…');
     const [tk]=await Promise.all([ofCall('/connect-token',updateItemId?{itemId:updateItemId}:{}),window.PluggyConnect?null:loadScriptOnce('pluggy-connect.js')]);
     if(!window.PluggyConnect)throw new Error('Não foi possível carregar a janela da Pluggy. Verifique a internet.');
     const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -2181,7 +2181,7 @@ async function ofConnectBank(updateItemId,{fresh=false}={}){
       onSuccess:async(data)=>{
         const id=data&&data.item&&data.item.id;
         if(id){S.of.items=S.of.items||[];if(!S.of.items.includes(id))S.of.items.push(id);persist()}
-        toast(updateItemId?'Autorização renovada':fresh?'Buscando o saldo de agora…':'Banco conectado. Buscando os saldos…');
+        toast(updateItemId?'Autorização renovada':fresh?'Saldo novo recebido. Atualizando…':'Banco conectado. Buscando os saldos…');
         setTimeout(()=>syncBalances({manual:true,connect:!fresh,fresh,newItem:id||null}),600);
       },
       onError:(e)=>{const m=(e&&e.message)||'';if(m)toast('A Pluggy informou: '+m.slice(0,120))}};
@@ -2315,9 +2315,8 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
       const ages=S.accounts.filter(a=>a.pluggyId&&a.ofAt).map(a=>Date.now()-Date.parse(a.ofAt)).filter(isFinite);
       const age=ages.length?Math.max(...ages):0;
       if(age>30*60*1000){
-        const old=S.accounts.filter(a=>a.pluggyId&&a.ofAt).sort((x,y)=>x.ofAt<y.ofAt?-1:1)[0];
-        const go=await askConfirm('Buscar o saldo de agora?',`O Meu Pluggy enviou o último saldo ${relTime(old.ofAt)}. Ele só manda um saldo novo quando você confirma na janela da Pluggy (leva poucos segundos). As contas continuam ligadas; não precisa excluir nada.`,'Buscar saldo de agora');
-        if(go)setTimeout(()=>ofConnectBank(null,{fresh:true}),50);
+        // vai direto à Pluggy buscar o saldo de agora (sem pergunta)
+        setTimeout(()=>ofConnectBank(null,{fresh:true}),50);
       }
     }
     if(manual&&errs.length)await infoDlg('Algumas conexões falharam',`<p>${errs.map(esc).join('<br>')}</p>`);
@@ -2741,7 +2740,7 @@ async function refreshData(){
   const el=$('#ptr');el.classList.add('spin');el.style.transform='translate(-50%,12px)';
   try{
     const jobs=[];
-    if(typeof ofOn==='function'&&ofOn())jobs.push(syncBalances({pull:true}));
+    if(typeof ofOn==='function'&&ofOn())jobs.push(syncBalances({pull:true,ask:true}));
     if(FB.user&&S.inbox)jobs.push(processInbox());
     if(store.timer){clearTimeout(store.timer);jobs.push(flush())}
     await Promise.race([Promise.allSettled(jobs),new Promise(r=>setTimeout(r,12000))]);
