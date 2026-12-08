@@ -2301,8 +2301,8 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
     const ign=new Set(S.of.ignore||[]);
     const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
     const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
-    if(unmapped.length&&(manual||connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
-    else if(unmapped.length&&!manual)toast('Há contas novas do banco para ligar: Bancos → Gerenciar conexões');
+    if(unmapped.length&&ofUniq(res,unmapped).length&&(manual||connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
+    else if(unmapped.length&&ofUniq(res,unmapped).length&&!manual)toast('Há contas novas do banco para ligar: Bancos → Gerenciar conexões');
     else if(manual)toast(n?`${n} saldo${n>1?'s':''} atualizado${n>1?'s':''} pelo banco`:'Nenhuma conta ligada ainda');
     if(stale.length)toast('A autorização de algum banco precisa ser renovada: Bancos → Gerenciar conexões');
     const errs=[...new Set((res.errors||[]).map(e=>String(e.message||'')).filter(m=>m&&!/^Lançamentos:/.test(m)))];
@@ -2312,7 +2312,18 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
   }catch(e){if(manual)await infoDlg('Não foi possível atualizar os saldos',`<p>${esc(e.message)}</p>`);else console.warn(e)}
   finally{ofBusy=false;const b=$('#ofSync');if(b){b.disabled=false;b.textContent='Atualizar saldos'}if(ofQueued){const q=ofQueued;ofQueued=null;setTimeout(()=>syncBalances(q),300)}}
 }
-function openOfMapDialog(res,list){return new Promise(resolve=>{
+// Mesma conta vinda de várias conexões: mostra só a cópia mais recente; as outras ficam ignoradas.
+const ofKey=p=>(p.type||'')+'|'+String(p.number||'').replace(/\D/g,'').slice(-6)+'|'+(/\d/.test(String(p.number||''))?'':norm(p.marketingName||p.name||''));
+function ofUniq(res,list){
+  const key=ofKey;
+  const t=p=>{const it=(res.items||[]).find(i=>i.id===p.itemId)||{};return Date.parse(it.lastUpdatedAt||'')||0};
+  const linkedKeys=new Set(S.accounts.filter(a=>a.pluggyId).map(a=>{const p=(res.accounts||[]).find(x=>x.id===a.pluggyId);return p?key(p):null}).filter(Boolean));
+  const best=new Map();
+  for(const p of list){const k=key(p);if(linkedKeys.has(k))continue;const b=best.get(k);if(!b||t(p)>t(b))best.set(k,p)}
+  const keep=new Set([...best.values()].map(p=>p.id));
+  return list.filter(p=>keep.has(p.id));
+}
+function openOfMapDialog(res,list){const all=list;list=ofUniq(res,list);return new Promise(resolve=>{
   const picks=list.map(p=>{
     const bk=ofGuessBank(p,res);const card=ofIsCard(p);
     const cands=S.accounts.filter(a=>!a.pluggyId&&(a.type==='cartao')===card&&a.type!=='dinheiro');
@@ -2345,7 +2356,7 @@ function openOfMapDialog(res,list){return new Promise(resolve=>{
       if(new Set(used).size!==used.length){$('#ofErr').textContent='Duas contas do banco foram ligadas à mesma conta do Âncora.';return}
       for(const x of picks){
         if(!w[x.card?'cartao':'conta'])continue;
-        if(x.sel==='skip'){(S.of.ignore||(S.of.ignore=[])).push(x.p.id);continue}
+        if(x.sel==='skip'){const ig=S.of.ignore||(S.of.ignore=[]);const kk=ofKey(x.p);for(const q of all)if(ofKey(q)===kk&&!ig.includes(q.id))ig.push(q.id);continue}
         let a;
         if(x.sel==='new'){
           const bn=BANK[x.bk]?BANK[x.bk].n:(x.p.marketingName||x.p.name||'Banco');
