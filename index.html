@@ -2271,10 +2271,13 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
     const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
     const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
     if(unmapped.length&&(manual||connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
-    else if(unmapped.length&&!manual)toast('Há contas novas do banco para ligar: menu ☰ → Saldos automáticos');
+    else if(unmapped.length&&!manual)toast('Há contas novas do banco para ligar: Bancos → Gerenciar conexões');
     else if(manual)toast(n?`${n} saldo${n>1?'s':''} atualizado${n>1?'s':''} pelo banco`:'Nenhuma conta ligada ainda');
-    if(stale.length)toast('A autorização de algum banco precisa ser renovada: menu ☰ → Saldos automáticos');
-    if(manual&&(res.errors||[]).length)await infoDlg('Algumas conexões falharam',`<p>${(res.errors||[]).map(e=>esc(e.message)).join('<br>')}</p>`);
+    if(stale.length)toast('A autorização de algum banco precisa ser renovada: Bancos → Gerenciar conexões');
+    const errs=[...new Set((res.errors||[]).map(e=>String(e.message||'')).filter(m=>m&&!/^Lançamentos:/.test(m)))];
+    const txErr=res.txError||((res.errors||[]).find(e=>/^Lançamentos:/.test(e.message||''))||{}).message;
+    if(txErr){S.of.txError=String(txErr).slice(0,300);console.warn('Lançamentos:',txErr);if(manual)toast('Saldos ok. Os lançamentos do banco não vieram desta vez.')}else if(res.transactions)S.of.txError=null;
+    if(manual&&errs.length)await infoDlg('Algumas conexões falharam',`<p>${errs.map(esc).join('<br>')}</p>`);
   }catch(e){if(manual)await infoDlg('Não foi possível atualizar os saldos',`<p>${esc(e.message)}</p>`);else console.warn(e)}
   finally{ofBusy=false;const b=$('#ofSync');if(b){b.disabled=false;b.textContent='Atualizar saldos'}}
 }
@@ -2334,7 +2337,7 @@ async function openOfDialog(){
     ${of.url?`<div class="of-want"><span class="lbl">O que trazer dos bancos</span>
       <label class="of-ck"><input type="checkbox" id="mConta" ${ofWant().conta?'checked':''}><span><b>Saldo em conta</b><small>Conta corrente e poupança, no Resumo</small></span></label>
       <label class="of-ck"><input type="checkbox" id="mCartao" ${ofWant().cartao?'checked':''}><span><b>Fatura do cartão de crédito</b><small>Na aba Faturas</small></span></label></div>`:''}
-    ${of.url?'<details class="of-adv"><summary>Configuração técnica</summary>':''}
+    ${of.url?'<details class="of-adv"><summary>Configuração técnica</summary>'+(of.txError?'<p class="muted" style="font-size:12px;word-break:break-word">Último erro nos lançamentos: '+esc(of.txError)+'</p>':''):''}
     <div class="field"><label for="ofUrl">Endereço do intermediário (Cloudflare)</label><input id="ofUrl" inputmode="url" autocomplete="off" placeholder="https://ancora-pluggy.seu-usuario.workers.dev" value="${esc(of.url||'')}"></div>
     <div class="field"><label for="ofItems">IDs das conexões (o app preenche sozinho; não precisa mexer)</label><textarea id="ofItems" rows="3" class="of-ta" placeholder="Cole aqui o Item ID de cada conexão do Dashboard da Pluggy">${esc((of.items||[]).join('\n'))}</textarea></div>
     ${of.url?'</details>':''}
