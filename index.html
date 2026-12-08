@@ -946,20 +946,29 @@ function faturasHTML(){
   const cards=S.accounts.filter(a=>a.type==='cartao');
   if(!cards.length)return `<section class="panel"><h2>Faturas</h2><p class="muted" style="margin:0">Nenhum cartão de crédito ainda. Ao conectar um banco com a opção <b>Fatura do cartão</b> marcada, os cartões aparecem aqui.</p></section>`;
   const m=view.month;
-  const rows=cards.map(a=>{const v=Math.max(0,-accBalance(a));const c=a.ofCredit||{};return {a,v,c}}).sort((x,y)=>y.v-x.v);
+  const rows=cards.map(a=>{
+    const c=a.ofCredit||{},used=Math.max(0,-accBalance(a)),pb=cardPB(a);
+    if(!pb)return {a,v:used,c,due:c.dueDate?String(c.dueDate).slice(0,10):null,used:null,open:null,lbl:'Fatura atual'};
+    const last=pb[pb.length-1],op=cardOpen(a);
+    if(last){const pi=billPaidInfo(a,last.due.slice(0,7),{amount:last.total,due:last.due});
+      if(!pi.paid)return {a,v:last.total,c,due:last.due,used,open:op,lbl:`Fatura de ${monthLabel(last.due.slice(0,7),true)}`,st:last.due<todayISO()?'vencida':'a pagar'}}
+    return {a,v:op?op.amount:0,c,due:op?op.due:null,used,open:null,lbl:'Fatura em aberto',st:'aberta',close:op&&op.close};
+  }).sort((x,y)=>y.v-x.v);
   const tot=rows.reduce((s,r)=>s+r.v,0);
   const ids=new Set(cards.map(a=>a.id));
   const buys=S.tx.filter(t=>ids.has(t.acc)&&t.date.startsWith(m)&&t.amt<0&&CAT[t.cat]?.kind==='gasto').sort((x,y)=>y.date.localeCompare(x.date)||x.amt-y.amt);
   const buyTot=buys.reduce((s,t)=>s-t.amt,0);
   const dm=d=>{const x=String(d||'').slice(0,10).split('-');return x.length===3?`${x[2]}/${x[1]}`:''};
-  return `<section class="hero fat-hero"><div><div class="bal-label">Total em faturas abertas</div><div class="bal num">${money(tot)}</div>
+  return `<section class="hero fat-hero"><div><div class="bal-label">Total das faturas atuais</div><div class="bal num">${money(tot)}</div>
       <div class="muted" style="font-size:13px">${cards.length} cart${cards.length>1?'ões':'ão'}${S.of&&S.of.status&&S.of.status.length?' · dados dos bancos: '+relTime((S.of.status.map(x=>x.at).filter(Boolean).sort()[0])||S.of.lastSync):''}</div></div></section>
     <div class="bp-grid fat-grid">${rows.map(r=>`<div class="bp-t fat-t">
       <span class="bp-top">${badge(bankKey(r.a),true)}${r.a.pluggyId?'<i class="bp-auto" title="Fatura automática pelo banco"></i>':''}</span>
       <span class="bp-n">${esc(r.a.name)}</span>
-      <span class="bp-s">Fatura atual</span>
+      <span class="bp-s">${esc(r.lbl)}${r.st==='vencida'?' · <b style="color:var(--out)">vencida</b>':''}</span>
       <span class="bp-v num">${money(r.v)}</span>
-      ${r.c.dueDate?`<span class="bp-s num">vence ${dm(r.c.dueDate)}</span>`:''}
+      ${r.due?`<span class="bp-s num">vence ${dm(r.due)}${r.st==='aberta'&&r.close?` · fecha ~${dm(r.close)}`:''}</span>`:''}
+      ${r.open?`<span class="bp-s num">próxima, em aberto: ${money(r.open.amount)}</span>`:''}
+      ${r.used!=null?`<span class="bp-s num">usado do limite: ${money(r.used)}</span>`:''}
       ${r.c.available!=null?`<span class="bp-s num">disponível ${money(r.c.available)}</span>`:''}
     </div>`).join('')}</div>
     <section class="panel" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h2 style="margin:0">Compras no cartão em ${monthLabel(m).toLowerCase()}</h2><b class="num">${money(buyTot)}</b></div>
@@ -1171,17 +1180,40 @@ function billPayCands(a,m,bill,used){
   }
   return out.sort((x,y)=>y.sc-x.sc||Math.abs(Math.abs(x.t.amt)-(bill?bill.amount:0))-Math.abs(Math.abs(y.t.amt)-(bill?bill.amount:0)));
 }
+function cardPB(a){return a.pbillsOk?(a.pbills||[]):null}
+function cardOpen(a){
+  const pb=cardPB(a)||[];const last=pb[pb.length-1];
+  const c=a.ofCredit||{};
+  let gap=7;if(c.dueDate&&c.closeDate){const g=Math.round((Date.parse(String(c.dueDate).slice(0,10))-Date.parse(String(c.closeDate).slice(0,10)))/864e5);if(g>0&&g<25)gap=g}
+  let due=c.dueDate?String(c.dueDate).slice(0,10):null;
+  if(last&&(!due||due<=last.due)){const d=new Date(last.due+'T12:00:00');d.setMonth(d.getMonth()+1);due=localISO(d)}
+  if(!due)return null;
+  const startD=last?new Date(last.due+'T12:00:00'):new Date(due+'T12:00:00');startD.setDate(startD.getDate()-gap-(last?0:31));
+  const start=localISO(startD);
+  let v=0;for(const t of S.tx){if(t.acc!==a.id||t.date<=start||t.cat==='fatura')continue;v-=t.amt}
+  const close=new Date(due+'T12:00:00');close.setDate(close.getDate()-gap);
+  return {amount:round2(Math.max(0,v)),due,close:localISO(close)};
+}
+function billPaidInfo(a,m,bill){
+  if(a.billPaid&&a.billPaid[m]==='paid')return {paid:true,man:true};
+  const c=billPayCands(a,m,bill,null);const pay=c.length?c[0].t:null;
+  return {paid:!!pay&&Math.abs(pay.amt)>=bill.amount*0.95,pay};
+}
 function cardBills(m){
   const cur=monthOf(todayISO()),today=todayISO();
   const cards=S.accounts.filter(a=>a.type==='cartao');
   const used=new Set(),list=[];
-  const withBill=cards.map(a=>({a,bill:a.bills&&a.bills[m]})).sort((x,y)=>((y.bill&&y.bill.amount)||0)-((x.bill&&x.bill.amount)||0));
+  const withBill=cards.map(a=>{const pb=cardPB(a);if(!pb)return {a,bill:a.bills&&a.bills[m]};
+    const cl=pb.find(b=>b.due.slice(0,7)===m);if(cl)return {a,bill:{amount:cl.total,due:cl.due,min:cl.min}};
+    const op=cardOpen(a);if(op&&op.due.slice(0,7)===m)return {a,bill:{amount:op.amount,due:op.due,open:true,close:op.close}};
+    return {a,bill:null}}).sort((x,y)=>((y.bill&&y.bill.amount)||0)-((x.bill&&x.bill.amount)||0));
   for(const {a,bill} of withBill){
     const man=a.billPaid&&a.billPaid[m];
     const c=billPayCands(a,m,bill,used);const pay=c.length?c[0].t:null;
     if(pay)used.add(pay.id);
     let amount=bill?bill.amount:pay?Math.abs(pay.amt):(!a.pluggyId&&m===cur?Math.max(0,-accBalance(a)):0);
     if(!bill&&!pay&&!(amount>0))continue;
+    if(bill&&bill.open&&!pay&&man!=='paid'){if(!(amount>0.009))continue;list.push({a,amount,due:bill.due,pay:null,state:'open',man,close:bill.close});continue}
     const due=bill&&bill.due||null;
     let state;
     if(man==='paid')state='paga';
@@ -1196,15 +1228,16 @@ function cardBills(m){
 }
 function billRow(b){
   const dm=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}`:'';
-  const map={paga:['ok','✓ Paga'],zerada:['ok','✓ Sem valor a pagar'],parcial:['warn','Paga em parte'],vencida:['bad','Vencida'],logo:['warn',''],aberta:['wait','A pagar'],sem:['bad','Sem pagamento']};
+  const map={open:['wait','Em aberto'],paga:['ok','✓ Paga'],zerada:['ok','✓ Sem valor a pagar'],parcial:['warn','Paga em parte'],vencida:['bad','Vencida'],logo:['warn',''],aberta:['wait','A pagar'],sem:['bad','Sem pagamento']};
   let [cls,lab]=map[b.state]||['wait','A pagar'];
   if(b.state==='logo'){const dd=Math.round((Date.parse(b.due)-Date.parse(todayISO()))/864e5);lab=dd===0?'Vence hoje':`Vence em ${dd} dia${dd>1?'s':''}`}
   const det=[];
   if(b.due)det.push(`vence ${dm(b.due)}`);
+  if(b.state==='open')det.push(`fatura ainda aberta, fecha por volta de ${dm(b.close)} · valor das compras até agora`);
   if(b.pay)det.push(`${b.state==='parcial'?'pago':'paga'} em ${dm(b.pay.date)}: ${money(Math.abs(b.pay.amt))}${b.pay.acc!==b.a.id?' · '+esc((S.accounts.find(x=>x.id===b.pay.acc)||{}).name||''):''}`);
   else if(b.man==='paid')det.push('marcada à mão');
   if(!b.a.pluggyId)det.push('valor informado no app');
-  const acts=b.man==='paid'?`<button class="btn small" data-bundo="${b.a.id}">Desfazer</button>`:(b.state==='paga'||b.state==='zerada')?'':`<button class="btn small" data-bpaid="${b.a.id}">Marcar como paga</button>`;
+  const acts=b.man==='paid'?`<button class="btn small" data-bundo="${b.a.id}">Desfazer</button>`:(b.state==='paga'||b.state==='zerada'||b.state==='open')?'':`<button class="btn small" data-bpaid="${b.a.id}">Marcar como paga</button>`;
   return `<div class="fx"><span class="fx-st ${cls}">${lab}</span>
     <div class="fx-main"><b><span class="fx-bk">${badge(bankKey(b.a))}</span>Fatura ${esc(b.a.name)}</b><small>${det.join(' · ')}</small></div>
     <b class="num fx-v">${money(b.amount)}</b>${acts?`<div class="fx-act">${acts}</div>`:''}</div>`;
@@ -2209,7 +2242,7 @@ function ofApply(res){
     const v=Number(p.balance);if(!isFinite(v))continue;
     const it=(res.items||[]).find(i=>i.id===p.itemId)||{};
     a.anchorAmt=round2(ofIsCard(p)?-Math.abs(v):v);a.anchorDate=todayISO();a.anchorAt=now;
-    a.ofAt=it.lastUpdatedAt||now;if(p.credit)a.ofCredit=p.credit;if(ofIsCard(p))snapBill(a,p);n++;
+    a.ofAt=it.lastUpdatedAt||now;if(p.credit)a.ofCredit=p.credit;if(ofIsCard(p)){if(Array.isArray(p.bills)){a.pbillsOk=true;a.pbills=p.bills.map(b=>({id:b.id,due:String(b.dueDate).slice(0,10),total:round2(Math.abs(Number(b.total)||0)),min:b.min})).filter(b=>b.due).sort((x,y)=>x.due<y.due?-1:1).slice(-12)}else snapBill(a,p)}n++;
   }
   return n;
 }
