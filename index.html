@@ -54,7 +54,13 @@ img,svg{max-width:100%}
 
 /* Topo */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
-.top-in{max-width:1120px;margin:0 auto;padding:12px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.top-in{max-width:1120px;margin:0 auto;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.subbar{background:var(--bg);border-bottom:1px solid var(--line)}
+.subbar-in{max-width:1120px;margin:0 auto;padding:12px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+body.no-sub .subbar{display:none}
+.pg-h{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0 0 14px}
+.pg-h h1{margin:0;font-size:24px;letter-spacing:-.02em}
+.pg-back{border:0;background:none;color:var(--brand);font-weight:600;cursor:pointer;padding:4px 0;font-size:14px}
 .logo{font-weight:800;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto}
 .logo .mark{width:34px;height:34px;border-radius:10px;background:#1D3F6E;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .logo-sub{font-weight:500;color:var(--ink-2)}
@@ -342,11 +348,18 @@ body.is-locked .top,body.is-locked main,body.is-locked .fab-wrap{visibility:hidd
 .bp-t.on .bp-ck{background:var(--brand);border-color:var(--brand)}
 .bp-n{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bp-auto{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--in);flex:none}
-.bp-v{font-size:18px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.bp-v small{font-size:12px;font-weight:500;color:var(--ink-3)}
+.bp-v{font-size:clamp(15px,4.6vw,18px);font-weight:800;letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere;line-height:1.2}.bp-v small{font-size:12px;font-weight:500;color:var(--ink-3)}
 .bp-s{font-size:12px;color:var(--ink-3)}
 .bk-all{font-size:17px}
 .bp-t.on .bk{background:var(--surface)}
 @media (prefers-reduced-motion: reduce){.bp-t{transition:none}}
+.of-want{display:flex;flex-direction:column;gap:6px;margin:4px 0 6px}
+.of-want .lbl{font-size:13px;font-weight:600;color:var(--ink-2)}
+.of-ck{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--surface)}
+.of-ck input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--brand);flex:none}
+.of-ck b{display:block;font-size:14px}.of-ck small{color:var(--ink-3);font-size:12px}
+.of-row[hidden]{display:none}
+.fat-hero{margin-bottom:12px}.fat-t{cursor:default}.fat-t .bp-top .bp-auto{margin-top:6px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .seg button{border:0;background:var(--surface);padding:8px 14px;cursor:pointer;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
@@ -371,12 +384,16 @@ body.is-locked .top,body.is-locked main,body.is-locked .fab-wrap{visibility:hidd
   <div class="top-in">
     <button class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="logo" aria-label="Âncora Finances"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.6" r="2" stroke="#E3A857"/><path d="M12 6.8V21M8 10h8M4.8 14.2A7.2 7.2 0 0 0 19.2 14.2M3.6 16.4l1.2-2.6 2.6 1M20.4 16.4l-1.2-2.6-2.6 1" stroke="#F2EEE4"/></svg></span><span>Âncora <span class="logo-sub">Finances</span></span></div>
-    <div class="month" id="month"></div>
     <button class="btn" id="btnInstall" hidden>Instalar app</button>
+  </div>
+</header>
+<div class="subbar" id="subbar">
+  <div class="subbar-in">
+    <div class="month" id="month"></div>
     <div class="status" id="status" aria-live="polite"></div>
     <nav class="tabs" id="tabs" aria-label="Seções"></nav>
   </div>
-</header>
+</div>
 <div class="drawer" id="drawer" hidden><div class="drawer-bg" id="drawerBg"></div><aside class="drawer-panel" id="drawerPanel" role="dialog" aria-modal="true" aria-label="Menu"></aside></div>
 <div class="lock" id="lock" hidden></div>
 <main id="app"><p class="muted">Carregando…</p></main>
@@ -519,14 +536,7 @@ async function initStore(){
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
 }
 function pickDefaultMonth(){
-  const cur=monthOf(todayISO());
-  if(view.month && S.tx.some(t=>t.date.startsWith(view.month))) return;
-  if(!S.tx.length){view.month=cur;return}
-  const months=[...new Set(S.tx.map(t=>monthOf(t.date)))].sort();
-  let m=months.includes(cur)?cur:months[months.length-1];
-  const nCur=S.tx.filter(t=>t.date.startsWith(m)&&t.amt<0).length;
-  if(nCur<8&&months.includes(addMonths(m,-1))) m=addMonths(m,-1);
-  view.month=m;
+  view.month=monthOf(todayISO());
 }
 
 /* ---------- Cálculos ---------- */
@@ -642,9 +652,9 @@ function renderTop(){
   $('#month').innerHTML=`<button id="mPrev" aria-label="Mês anterior">‹</button><span>${monthLabel(view.month)}</span><button id="mNext" aria-label="Próximo mês" ${view.month>=maxM?'disabled':''}>›</button>`;
   $('#mPrev').onclick=()=>{view.month=addMonths(view.month,-1);render()};
   $('#mNext').onclick=()=>{view.month=addMonths(view.month,1);render()};
-  const tabs=[['resumo','Resumo'],['fixas','Contas fixas'],['orc','Orçamento'],['contas','Bancos']];
+  const tabs=[['resumo','Resumo'],['faturas','Faturas'],['fixas','Contas fixas'],['orc','Orçamento'],['contas','Bancos']];
   $('#tabs').innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" ${view.tab===k?'aria-current="page"':''}>${l}</button>`).join('');
-  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{view.tab=b.dataset.tab;render();window.scrollTo(0,0)});
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{view.tab=b.dataset.tab;view.month=monthOf(todayISO());render();window.scrollTo(0,0)});
 }
 function render(){
   renderTop();
@@ -652,10 +662,15 @@ function render(){
   const app=$('#app');
   if(!S.tx.length&&!S.accounts.length&&!(S.fixed||[]).length&&view.tab!=='contas'&&view.tab!=='fixas'){app.innerHTML=emptyHTML();bindEmpty();return}
   if(view.tab==='tx')view.tab='resumo';
+  document.body.classList.toggle('no-sub',view.tab!=='resumo');
+  const titles={faturas:'Faturas',fixas:'Contas fixas',orc:'Orçamento',contas:'Bancos'};
+  const head=view.tab==='resumo'?'':`<div class="pg-h"><button class="pg-back" id="pgBack" aria-label="Voltar ao Resumo">‹ Resumo</button><h1>${titles[view.tab]||''}</h1></div>`;
   if(view.tab==='resumo'){app.innerHTML=bankPickerHTML()+withScope(resumoHTML);bindResumo();bindBankPicker()}
-  else if(view.tab==='orc'){app.innerHTML=orcHTML();bindOrc()}
-  else if(view.tab==='fixas'){app.innerHTML=fixasHTML();bindFixas()}
-  else {app.innerHTML=contasHTML();bindContas()}
+  else if(view.tab==='orc'){app.innerHTML=head+orcHTML();bindOrc()}
+  else if(view.tab==='fixas'){app.innerHTML=head+fixasHTML();bindFixas()}
+  else if(view.tab==='faturas'){app.innerHTML=head+faturasHTML()}
+  else {app.innerHTML=head+contasHTML();bindContas()}
+  const pb=$('#pgBack');if(pb)pb.onclick=()=>{view.tab='resumo';view.month=monthOf(todayISO());render();window.scrollTo(0,0)};
 }
 function emptyHTML(){
   return `<section class="empty">
@@ -689,7 +704,7 @@ function resumoHTML(){
       <div class="bal-label">${scoped?`${selB.length===1?badge(selB[0])+' ':''}Saldo ${selB.length===1?'no':'em'} ${esc(gname)} hoje`:'Saldo em todos os bancos hoje'}</div>
       <div class="bal num ${bal<0?'neg':''}">${banks.length?money(bal):'—'}</div>
       <div class="accs">${banks.map(a=>`<button class="chip chip-btn" data-adj="${a.id}" title="Corrigir saldo de ${esc(a.name)}">${esc(a.name)} <b class="num">${money(accBalance(a))}</b>${PEN}</button>`).join('')}
-      ${cards.map(a=>{const b=accBalance(a);return `<button class="chip chip-btn" data-adj="${a.id}" title="Corrigir fatura de ${esc(a.name)}">${esc(a.name)} <b class="num">${b<0?'fatura '+money(-b):money(b)}</b>${PEN}</button>`}).join('')}</div>
+      </div>
       ${ofHeroLine()}
     </div>
     <div>
@@ -925,8 +940,34 @@ function bankGroups(){const ks=[];for(const a of S.accounts){const k=bankKey(a);
 const badge=(key,big)=>`<span class="bk${big?' bk-lg':''}" aria-hidden="true">${esc(groupInfo(key).ab)}</span>`;
 function bankOptions(sel){return `<option value="">Outro ou não sei</option>${BANKS.map(b=>`<option value="${b.id}" ${b.id===sel?'selected':''}>${esc(b.n)}</option>`).join('')}`}
 const BANKS_KEY='ancora:bancos';
+/* ---------- Faturas dos cartões ---------- */
+function faturasHTML(){
+  const cards=S.accounts.filter(a=>a.type==='cartao');
+  if(!cards.length)return `<section class="panel"><h2>Faturas</h2><p class="muted" style="margin:0">Nenhum cartão de crédito ainda. Ao conectar um banco com a opção <b>Fatura do cartão</b> marcada, os cartões aparecem aqui.</p></section>`;
+  const m=view.month;
+  const rows=cards.map(a=>{const v=Math.max(0,-accBalance(a));const c=a.ofCredit||{};return {a,v,c}}).sort((x,y)=>y.v-x.v);
+  const tot=rows.reduce((s,r)=>s+r.v,0);
+  const ids=new Set(cards.map(a=>a.id));
+  const buys=S.tx.filter(t=>ids.has(t.acc)&&t.date.startsWith(m)&&t.amt<0&&CAT[t.cat]?.kind==='gasto').sort((x,y)=>y.date.localeCompare(x.date)||x.amt-y.amt);
+  const buyTot=buys.reduce((s,t)=>s-t.amt,0);
+  const dm=d=>{const x=String(d||'').slice(0,10).split('-');return x.length===3?`${x[2]}/${x[1]}`:''};
+  return `<section class="hero fat-hero"><div><div class="bal-label">Total em faturas abertas</div><div class="bal num">${money(tot)}</div>
+      <div class="muted" style="font-size:13px">${cards.length} cart${cards.length>1?'ões':'ão'}${S.of&&S.of.status&&S.of.status.length?' · dados dos bancos: '+relTime((S.of.status.map(x=>x.at).filter(Boolean).sort()[0])||S.of.lastSync):''}</div></div></section>
+    <div class="bp-grid fat-grid">${rows.map(r=>`<div class="bp-t fat-t">
+      <span class="bp-top">${badge(bankKey(r.a),true)}${r.a.pluggyId?'<i class="bp-auto" title="Fatura automática pelo banco"></i>':''}</span>
+      <span class="bp-n">${esc(r.a.name)}</span>
+      <span class="bp-s">Fatura atual</span>
+      <span class="bp-v num">${money(r.v)}</span>
+      ${r.c.dueDate?`<span class="bp-s num">vence ${dm(r.c.dueDate)}</span>`:''}
+      ${r.c.available!=null?`<span class="bp-s num">disponível ${money(r.c.available)}</span>`:''}
+    </div>`).join('')}</div>
+    <section class="panel" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h2 style="margin:0">Compras no cartão em ${monthLabel(m).toLowerCase()}</h2><b class="num">${money(buyTot)}</b></div>
+      ${buys.length?`<div class="list" style="margin-top:8px">${buys.slice(0,30).map(t=>`<div class="li"><div class="l"><i class="dot" style="background:${CAT[t.cat]?.color||'#999'}"></i><span>${esc(cleanName(t.desc))}</span><span class="muted">${dm(t.date)}</span></div><b class="num">${money(-t.amt)}</b></div>`).join('')}</div>${buys.length>30?`<p class="muted" style="font-size:13px;margin:8px 0 0">Mostrando as 30 mais recentes de ${buys.length}.</p>`:''}`:'<p class="muted" style="margin:8px 0 0">Nenhuma compra no cartão neste mês.</p>'}
+    </section>`;
+}
+const acctGroups=()=>bankGroups().filter(k=>S.accounts.some(a=>bankKey(a)===k&&a.type!=='cartao'));
 function selBanks(){
-  const gs=bankGroups();
+  const gs=acctGroups();
   if(!Array.isArray(view.banks)){try{view.banks=JSON.parse(localStorage.getItem(BANKS_KEY))||[]}catch(e){view.banks=[]}}
   view.banks=view.banks.filter(k=>gs.includes(k));
   return view.banks;
@@ -946,7 +987,7 @@ function bankTotals(k){
   return {hasBank,bal:accs.filter(a=>a.type!=='cartao').reduce((s,a)=>s+accBalance(a),0),fat:accs.filter(a=>a.type==='cartao').reduce((s,a)=>s+Math.max(0,-accBalance(a)),0),hasCard:accs.some(a=>a.type==='cartao'),auto:accs.some(a=>a.pluggyId)};
 }
 function bankPickerHTML(){
-  const gs=bankGroups();if(gs.length<2)return'';
+  const gs=acctGroups();if(gs.length<2)return'';
   const sel=selBanks(),all=!sel.length;
   const tot=gs.reduce((s,k)=>{const t=bankTotals(k);return s+(t.hasBank?t.bal:0)},0);
   const tile=(k,label,ab,val,sub,on,auto)=>`<button class="bp-t${on?' on':''}" data-bp="${esc(k)}" aria-pressed="${on}">
@@ -957,7 +998,7 @@ function bankPickerHTML(){
     <div class="bp-head"><h2>Seus bancos</h2><span class="muted">${all?'Toque num banco para ver só ele':`${sel.length} selecionado${sel.length>1?'s':''} · toque em outro para somar`}</span></div>
     <div class="bp-grid">
       ${tile('',`Todos os bancos`,'<span class="bk bk-lg bk-all" aria-hidden="true">∑</span>',money(tot),'',all,false)}
-      ${gs.map(k=>{const t=bankTotals(k);return tile(k,groupInfo(k).n,badge(k,true),t.hasBank?money(t.bal):`<small>fatura</small> ${money(t.fat)}`,t.hasBank&&t.hasCard?`fatura ${money(t.fat)}`:'',sel.includes(k),t.auto)}).join('')}
+      ${gs.map(k=>{const t=bankTotals(k);return tile(k,groupInfo(k).n,badge(k,true),money(t.bal),'',sel.includes(k),S.accounts.some(a=>bankKey(a)===k&&a.type!=='cartao'&&a.pluggyId))}).join('')}
     </div></section>`;
 }
 function bindBankPicker(){
@@ -966,7 +1007,7 @@ function bindBankPicker(){
     if(!k)sel=[];
     else if(sel.includes(k))sel=sel.filter(x=>x!==k);
     else sel.push(k);
-    if(sel.length&&sel.length===bankGroups().length)sel=[];
+    if(sel.length&&sel.length===acctGroups().length)sel=[];
     setBanks(sel);render();
   });
 }
@@ -1806,12 +1847,13 @@ const IC={
   down:'<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/>',
   restore:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
   bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'
 };
 const ico=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 function drawerHTML(){
-  const nav=[['resumo','Resumo','home'],['fixas','Contas fixas','cal'],['orc','Orçamento','target'],['contas','Bancos','bank']];
+  const nav=[['resumo','Resumo','home'],['faturas','Faturas','card'],['fixas','Contas fixas','cal'],['orc','Orçamento','target'],['contas','Bancos','bank']];
   const item=(id,label,icon,cur)=>`<button class="dr-i" data-dr="${id}" ${cur?'aria-current="page"':''}>${ico(icon)}<span>${label}</span></button>`;
   const canInstall=!isStandalone()&&(installEvt||isIOS);
   return `<div class="dr-head"><div class="logo"><span class="mark" aria-hidden="true">${$('.logo .mark').innerHTML}</span><span>Âncora <span class="logo-sub">Finances</span></span></div><button class="icon-x" id="drClose" aria-label="Fechar menu">✕</button></div>
@@ -1832,7 +1874,7 @@ function openDrawer(){
 function closeDrawer(){const d=$('#drawer');if(d.hidden)return;d.classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false');setTimeout(()=>{d.hidden=true},200);$('#menuBtn').focus()}
 function drawerAction(a){
   closeDrawer();
-  if(a.startsWith('tab:')){view.tab=a.slice(4);render();window.scrollTo(0,0);return}
+  if(a.startsWith('tab:')){view.tab=a.slice(4);view.month=monthOf(todayISO());render();window.scrollTo(0,0);return}
   if(a==='import')pickFile();
   else if(a==='add')openTxDialog();
   else if(a==='addfx'){view.tab='fixas';render();openFxDialog()}
@@ -2000,6 +2042,14 @@ async function ofCall(path,body){
   if(!r.ok)throw new Error(j.message||`O intermediário respondeu com erro (${r.status}).`);
   return j;
 }
+const ofWant=()=>({conta:!(S.of&&S.of.want&&S.of.want.conta===false),cartao:!(S.of&&S.of.want&&S.of.want.cartao===false)});
+const ofWanted=p=>ofIsCard(p)?ofWant().cartao:ofWant().conta;
+function ofSetWant(kind,on){
+  S.of.want={...ofWant(),[kind]:on};
+  for(const a of S.accounts){const isCard=a.type==='cartao';if((kind==='cartao')!==isCard)continue;
+    if(!on&&a.pluggyId){a.pluggyOff=a.pluggyId;delete a.pluggyId}
+    else if(on&&a.pluggyOff){a.pluggyId=a.pluggyOff;delete a.pluggyOff}}
+}
 const ofIsCard=p=>p.type==='CREDIT'||/CREDIT_CARD/.test(p.subtype||'');
 function ofLabel(p){
   const nm=p.marketingName||p.name||'Conta';const fin=String(p.number||'').replace(/\D/g,'').slice(-4);
@@ -2029,7 +2079,7 @@ async function ofConnectBank(updateItemId){
         const id=data&&data.item&&data.item.id;
         if(id){S.of.items=S.of.items||[];if(!S.of.items.includes(id))S.of.items.push(id);persist()}
         toast(updateItemId?'Autorização renovada':'Banco conectado. Buscando os saldos…');
-        setTimeout(()=>syncBalances({manual:true}),600);
+        setTimeout(()=>syncBalances({manual:true,connect:true}),600);
       },
       onError:(e)=>{const m=(e&&e.message)||'';if(m)toast('A Pluggy informou: '+m.slice(0,120))}};
     if(updateItemId)cfg.updateItem=updateItemId;
@@ -2098,7 +2148,7 @@ function ofDataAge(){
   return ts.length?Date.now()-Math.min(...ts):Infinity;
 }
 let ofRecheck=null;
-async function syncBalances({manual=false,refresh=false,pull=false}={}){
+async function syncBalances({manual=false,refresh=false,pull=false,connect=false}={}){
   if(!ofOn()||ofBusy)return;
   const sinceAsk=S.of.lastRefresh?Date.now()-Date.parse(S.of.lastRefresh):Infinity;
   if(!refresh&&((pull&&ofDataAge()>60*60*1000&&sinceAsk>10*60*1000)||(ofDataAge()>4*60*60*1000&&sinceAsk>2*60*60*1000)))refresh=true;
@@ -2115,9 +2165,9 @@ async function syncBalances({manual=false,refresh=false,pull=false}={}){
     S.of.status=(res.items||[]).map(i=>({id:i.id,status:i.status,at:i.lastUpdatedAt,name:i.connector&&i.connector.name,error:i.error}));
     persist();if(!locked)render();
     const ign=new Set(S.of.ignore||[]);
-    const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id));
+    const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
     const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
-    if(unmapped.length&&(manual||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
+    if(unmapped.length&&(manual||connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
     else if(unmapped.length&&!manual)toast('Há contas novas do banco para ligar: menu ☰ → Saldos automáticos');
     else if(manual)toast(n?`${n} saldo${n>1?'s':''} atualizado${n>1?'s':''} pelo banco`:'Nenhuma conta ligada ainda');
     if(stale.length)toast('A autorização de algum banco precisa ser renovada: menu ☰ → Saldos automáticos');
@@ -2133,8 +2183,11 @@ function openOfMapDialog(res,list){return new Promise(resolve=>{
     return {p,bk,card,sel:guess?guess.id:'new'};
   });
   openDlg(`<h2>Ligar as contas do banco</h2>
-    <p class="muted" style="margin-top:0">Diga a qual conta do Âncora cada conta que veio do banco corresponde. Depois disso, o saldo dela é atualizado sozinho.</p>
-    <div class="review">${picks.map((x,i)=>`<div class="of-row">
+    <div class="of-want"><span class="lbl">O que trazer para o app</span>
+      <label class="of-ck"><input type="checkbox" id="wConta" ${ofWant().conta?'checked':''}><span><b>Saldo em conta</b><small>Conta corrente e poupança, no Resumo</small></span></label>
+      <label class="of-ck"><input type="checkbox" id="wCartao" ${ofWant().cartao?'checked':''}><span><b>Fatura do cartão de crédito</b><small>Na aba Faturas</small></span></label></div>
+    <p class="muted" style="margin:10px 0 8px;font-size:14px">Diga a qual conta do Âncora cada conta do banco corresponde. Depois disso, o valor é atualizado sozinho.</p>
+    <div class="review">${picks.map((x,i)=>`<div class="of-row" data-kind="${x.card?'cartao':'conta'}">
       <div class="of-src"><b>${esc(ofLabel(x.p))}</b><small class="num">${ofKind(x.p)} · ${x.card?'fatura ':''}${money(Math.abs(Number(x.p.balance)||0))}</small></div>
       <div class="of-sel"><select data-ofm="${i}" aria-label="Conta do Âncora para ${esc(ofLabel(x.p))}">
         ${S.accounts.filter(a=>!a.pluggyId&&(a.type==='cartao')===x.card&&a.type!=='dinheiro').map(a=>`<option value="${a.id}" ${x.sel===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}
@@ -2144,11 +2197,17 @@ function openOfMapDialog(res,list){return new Promise(resolve=>{
     <div class="dlg-act"><button class="btn" id="ofmNo">Depois</button><button class="btn primary" id="ofmGo">Salvar</button></div>`,()=>{
     dlg.querySelectorAll('[data-ofm]').forEach(s=>s.onchange=()=>{const i=s.dataset.ofm;picks[i].sel=s.value;dlg.querySelector(`[data-ofb="${i}"]`).hidden=s.value!=='new'});
     dlg.querySelectorAll('[data-ofb]').forEach(s=>s.onchange=()=>{picks[s.dataset.ofb].bk=s.value});
+    const vis=()=>{const w={conta:$('#wConta').checked,cartao:$('#wCartao').checked};dlg.querySelectorAll('.of-row').forEach(r=>r.hidden=!w[r.dataset.kind]);return w};vis();
+    $('#wConta').onchange=vis;$('#wCartao').onchange=vis;
     $('#ofmNo').onclick=()=>{S.of.mapAsked=true;persist();closeDlg()};
     $('#ofmGo').onclick=()=>{
-      const used=picks.filter(x=>x.sel!=='new'&&x.sel!=='skip').map(x=>x.sel);
+      const w=vis();
+      if(!w.conta&&!w.cartao){$('#ofErr').textContent='Marque pelo menos uma opção: saldo em conta ou fatura do cartão.';return}
+      ofSetWant('conta',w.conta);ofSetWant('cartao',w.cartao);
+      const used=picks.filter(x=>w[x.card?'cartao':'conta']&&x.sel!=='new'&&x.sel!=='skip').map(x=>x.sel);
       if(new Set(used).size!==used.length){$('#ofErr').textContent='Duas contas do banco foram ligadas à mesma conta do Âncora.';return}
       for(const x of picks){
+        if(!w[x.card?'cartao':'conta'])continue;
         if(x.sel==='skip'){(S.of.ignore||(S.of.ignore=[])).push(x.p.id);continue}
         let a;
         if(x.sel==='new'){
@@ -2169,6 +2228,9 @@ async function openOfDialog(){
   openDlg(`<h2>${of.url?'Bancos conectados':'Saldos automáticos'}</h2>
     <p class="muted" style="margin-top:0">${of.url?'Estas contas recebem o saldo direto do banco pelo Open Finance: ao abrir o app, ao puxar a tela para baixo e a cada 30 minutos de uso. Para incluir outro banco, toque em Conectar banco.':'O Âncora busca o saldo das suas contas pelo Open Finance (Pluggy). Cole abaixo o endereço do intermediário para começar.'}</p>
     ${of.url?`<div class="dlg-act" style="justify-content:flex-start;margin:0 0 12px"><button class="btn primary" id="ofConn">+ Conectar banco</button></div>`:''}
+    ${of.url?`<div class="of-want"><span class="lbl">O que trazer dos bancos</span>
+      <label class="of-ck"><input type="checkbox" id="mConta" ${ofWant().conta?'checked':''}><span><b>Saldo em conta</b><small>Conta corrente e poupança, no Resumo</small></span></label>
+      <label class="of-ck"><input type="checkbox" id="mCartao" ${ofWant().cartao?'checked':''}><span><b>Fatura do cartão de crédito</b><small>Na aba Faturas</small></span></label></div>`:''}
     ${of.url?'<details class="of-adv"><summary>Configuração técnica</summary>':''}
     <div class="field"><label for="ofUrl">Endereço do intermediário (Cloudflare)</label><input id="ofUrl" inputmode="url" autocomplete="off" placeholder="https://ancora-pluggy.seu-usuario.workers.dev" value="${esc(of.url||'')}"></div>
     <div class="field"><label for="ofItems">IDs das conexões (o app preenche sozinho; não precisa mexer)</label><textarea id="ofItems" rows="3" class="of-ta" placeholder="Cole aqui o Item ID de cada conexão do Dashboard da Pluggy">${esc((of.items||[]).join('\n'))}</textarea></div>
@@ -2183,6 +2245,11 @@ async function openOfDialog(){
     <div class="dlg-act" style="flex-wrap:wrap">${of.url?'<button class="btn danger" id="ofOff">Desativar</button><button class="btn" id="ofMap">Ligar contas de novo</button><button class="btn" id="ofRef">Pedir dados novos ao banco</button>':''}<button class="btn" id="ofClose">Fechar</button><button class="btn ${of.url?'':'primary'}" id="ofSave">${of.url?'Atualizar saldos':'Conectar'}</button></div>`,()=>{
     $('#ofClose').onclick=closeDlg;
     const oc=$('#ofConn');if(oc)oc.onclick=()=>{closeDlg();ofConnectBank()};
+    const wch=kind=>async e=>{const on=e.target.checked;const other=kind==='conta'?$('#mCartao'):$('#mConta');if(!on&&!other.checked){e.target.checked=true;toast('Deixe pelo menos uma opção marcada');return}
+      ofSetWant(kind,on);persist();render();closeDlg();
+      toast(on?(kind==='conta'?'Saldo em conta ligado':'Faturas ligadas'):(kind==='conta'?'Saldo em conta desligado':'Faturas desligadas'));
+      if(on)await syncBalances({manual:true,connect:true});openOfDialog()};
+    const mc=$('#mConta');if(mc)mc.onchange=wch('conta');const mk=$('#mCartao');if(mk)mk.onchange=wch('cartao');
     dlg.querySelectorAll('[data-ofren]').forEach(b=>b.onclick=()=>{closeDlg();ofConnectBank(b.dataset.ofren)});
     $('#ofSave').onclick=async()=>{
       const url=$('#ofUrl').value.trim().replace(/\/+$/,'');
