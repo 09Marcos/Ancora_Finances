@@ -758,7 +758,7 @@ function staleHTML(){
 }
 function bindResumo(){
   const rm=$('#rmDemo');if(rm)rm.onclick=removeDemo;
-  const os=$('#ofSync');if(os)os.onclick=()=>syncBalances({manual:true});
+  const os=$('#ofSync');if(os)os.onclick=()=>syncBalances({manual:true,pull:true});
   document.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>openBalDialog(b.dataset.adj));
   const ab=$('#adjBal');if(ab)ab.onclick=()=>openBalDialog();
   const si=$('#staleImp');if(si)si.onclick=pickFile;
@@ -1074,7 +1074,8 @@ function openFxPick(f,m){
       (f.paid||(f.paid={}))[m]={tx:t.id};
       f.reject=(f.reject||[]).filter(x=>x!==t.id);
       if(curTx&&curTx.id!==t.id){const k=merchantKey(curTx.desc);if(f.learn)f.learn=f.learn.filter(x=>x!==k)}
-      fxReconcile();persist();closeDlg();render();
+      fxReconcile();
+    if(refresh){clearTimeout(ofRecheck);ofRecheck=setTimeout(()=>syncBalances({}),3*60*1000);if(!manual)toast('Pedimos dados novos aos bancos. Os saldos se atualizam em alguns minutos.')}persist();closeDlg();render();
       toast(`${f.name}: ${f.kind==='entrada'?'recebimento':'pagamento'} de ${money(Math.abs(t.amt))} vinculado`);
     });
   });
@@ -2092,8 +2093,17 @@ function ofApply(res){
   }
   return n;
 }
-async function syncBalances({manual=false,refresh=false}={}){
-  if(!ofOn()||ofBusy)return;ofBusy=true;
+function ofDataAge(){
+  const ts=(S.of&&S.of.status||[]).map(x=>Date.parse(x.at||'')).filter(x=>isFinite(x));
+  return ts.length?Date.now()-Math.min(...ts):Infinity;
+}
+let ofRecheck=null;
+async function syncBalances({manual=false,refresh=false,pull=false}={}){
+  if(!ofOn()||ofBusy)return;
+  const sinceAsk=S.of.lastRefresh?Date.now()-Date.parse(S.of.lastRefresh):Infinity;
+  if(!refresh&&((pull&&ofDataAge()>60*60*1000&&sinceAsk>10*60*1000)||(ofDataAge()>4*60*60*1000&&sinceAsk>2*60*60*1000)))refresh=true;
+  if(refresh)S.of.lastRefresh=new Date().toISOString();
+  ofBusy=true;
   const btn=$('#ofSync');if(btn){btn.disabled=true;btn.textContent='Atualizando…'}
   try{
     const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh,txFrom:ofTxFrom()});ofLast=res;
@@ -2193,7 +2203,9 @@ async function openOfDialog(){
 }
 function ofHeroLine(){
   if(!ofOn())return'';
-  return `<div class="of-line"><span>${S.of.lastSync?`Saldos do banco atualizados ${relTime(S.of.lastSync)}`:'Saldos do banco ainda não atualizados'}</span><button class="lock-link of-btn" id="ofSync">Atualizar saldos</button></div>`;
+  const ts=(S.of.status||[]).map(x=>x.at).filter(Boolean).sort();
+  const old=ts[0];
+  return `<div class="of-line"><span>${old?`Dados dos bancos: ${relTime(old)}`:S.of.lastSync?`Verificado ${relTime(S.of.lastSync)}`:'Saldos do banco ainda não atualizados'}</span><button class="lock-link of-btn" id="ofSync">Atualizar saldos</button></div>`;
 }
 function ofMaybeAuto(){
   if(!ofOn()||locked)return;
@@ -2502,11 +2514,11 @@ async function refreshData(){
   const el=$('#ptr');el.classList.add('spin');el.style.transform='translate(-50%,12px)';
   try{
     const jobs=[];
-    if(typeof ofOn==='function'&&ofOn())jobs.push(syncBalances({}));
+    if(typeof ofOn==='function'&&ofOn())jobs.push(syncBalances({pull:true}));
     if(FB.user&&S.inbox)jobs.push(processInbox());
     if(store.timer){clearTimeout(store.timer);jobs.push(flush())}
     await Promise.race([Promise.allSettled(jobs),new Promise(r=>setTimeout(r,12000))]);
-    render();toast(ofOn&&ofOn()?'Saldos e lançamentos atualizados':'Atualizado');
+    render();const asked=S.of&&S.of.lastRefresh&&Date.now()-Date.parse(S.of.lastRefresh)<15000;toast(asked?'Pedimos dados novos aos bancos. Os saldos se atualizam em alguns minutos.':(ofOn&&ofOn()?'Saldos e lançamentos atualizados':'Atualizado'));
   }finally{ptrBusy=false;el.classList.remove('spin');el.style.transform='';el.style.opacity=''}
 }
 (()=>{
