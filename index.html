@@ -2191,6 +2191,27 @@ async function ofConnectBank(updateItemId){
   }catch(e){await infoDlg('Não foi possível abrir a conexão',`<p>${esc(e.message||'Tente de novo.')}</p><p class="muted" style="font-size:13px">Se aparecer "não encontrado" ou erro 404, o código do intermediário no Cloudflare precisa ser atualizado com a versão nova.</p>`)}
   finally{ofConnBusy=false}
 }
+// Cada vez que o MeuPluggy é conectado, a Pluggy cria uma conexão nova com cópias das mesmas contas.
+// Liga cada conta do app à cópia mais recente (a que o Meu Pluggy continua atualizando).
+function ofPreferFresh(res){
+  const key=p=>(p.type||'')+'|'+String(p.number||'').replace(/\D/g,'').slice(-6);
+  const t=p=>{const it=(res.items||[]).find(i=>i.id===p.itemId)||{};return Date.parse(it.lastUpdatedAt||'')||0};
+  const best={};
+  for(const p of res.accounts||[]){const k=key(p);if(/\|$/.test(k))continue;if(!best[k]||t(p)>t(best[k]))best[k]=p}
+  let n=0;
+  for(const a of S.accounts){
+    if(!a.pluggyId)continue;const p=(res.accounts||[]).find(x=>x.id===a.pluggyId);if(!p)continue;
+    const b=best[key(p)];if(!b||b.id===p.id||t(b)<=t(p))continue;
+    if(S.accounts.some(x=>x.pluggyId===b.id))continue;
+    S.of.ignore=(S.of.ignore||[]).filter(x=>x!==b.id);if(!S.of.ignore.includes(p.id))S.of.ignore.push(p.id);a.pluggyId=b.id;n++;
+  }
+  // conexões sem nenhuma conta ligada e só com cópias antigas deixam de ser consultadas
+  const used=new Set(S.accounts.map(a=>a.pluggyId).filter(Boolean));
+  const itemsUsed=new Set((res.accounts||[]).filter(p=>used.has(p.id)).map(p=>p.itemId));
+  const stale=(S.of.items||[]).filter(id=>!itemsUsed.has(id)&&(res.accounts||[]).filter(p=>p.itemId===id).every(p=>{const b=best[key(p)];return b&&b.id!==p.id&&used.has(b.id)})&&(res.accounts||[]).some(p=>p.itemId===id));
+  if(stale.length){S.of.oldItems=[...new Set([...(S.of.oldItems||[]),...stale])];S.of.items=S.of.items.filter(id=>!stale.includes(id))}
+  return n;
+}
 let ofDupIds=new Set();
 function ofDedupe(res){
   ofDupIds=new Set();
@@ -2215,6 +2236,7 @@ function ofImportTx(res){
   const accOf=new Map(S.accounts.filter(a=>a.pluggyId).map(a=>[a.pluggyId,a]));
   const byPid=new Map(S.tx.filter(t=>t.pid).map(t=>[t.pid,t]));
   const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+  const listIds=new Set(list.map(p=>p.id));
   let added=0;
   for(const p of list){
     const a=accOf.get(p.accountId);if(!a||!/^\d{4}-\d{2}-\d{2}$/.test(p.date||''))continue;
@@ -2225,6 +2247,8 @@ function ofImportTx(res){
     const catOf=()=>(a.type==='cartao'&&amt>0&&/pagamento|pagto|pgto/.test(norm(desc)))?'fatura':categorize(desc+(p.merchant&&!norm(desc).includes(norm(p.merchant))?' '+p.merchant:''),amt);
     const ex=byPid.get(p.id);
     if(ex){if(ex.amt!==amt||ex.date!==p.date||ex.desc!==desc){ex.amt=amt;ex.date=p.date;if(!ex.man){ex.desc=desc;ex.cat=catOf()}}continue}
+    const moved=S.tx.find(t=>t.pid&&t.acc===a.id&&!listIds.has(t.pid)&&t.date===p.date&&Math.abs(t.amt-amt)<0.005&&norm(t.desc)===norm(desc));
+    if(moved){byPid.delete(moved.pid);moved.pid=p.id;byPid.set(p.id,moved);continue}
     const old=S.tx.find(t=>!t.pid&&Math.abs(t.amt-amt)<0.005&&dd(t.date,p.date)<=3&&(t.acc===a.id||(a.bank&&(S.accounts.find(x=>x.id===t.acc)||{}).bank===a.bank)));
     let cat=null,man=false;
     if(old){if(old.man){cat=old.cat;man=true}S.tx=S.tx.filter(t=>t!==old);for(const f of fxList())for(const [mm,st] of Object.entries(f.paid||{}))if(st&&st.tx===old.id)st.tx='__pid:'+p.id}
@@ -2263,12 +2287,14 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
   ofBusy=true;
   const btn=$('#ofSync');if(btn){btn.disabled=true;btn.textContent='Atualizando…'}
   try{
-    const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh,txFrom:ofTxFrom()});ofLast=res;
+    const res=await ofCall('/balances',{itemIds:S.of.items||[],refresh,txFrom:ofTxFrom(),txAccounts:S.accounts.map(a=>a.pluggyId).filter(Boolean)});ofLast=res;
+    const relinked=ofPreferFresh(res);
     ofDedupe(res);
     const n=ofApply(res);
     const nt=ofImportTx(res);if(res.transactions)S.of.txSync=todayISO();
     fxReconcile();
     S.of.lastSync=new Date().toISOString();
+    if(relinked&&!ofQueued)ofQueued={manual:false,refresh:false,pull:false,connect:false};
     S.of.status=(res.items||[]).map(i=>({id:i.id,status:i.status,at:i.lastUpdatedAt,name:i.connector&&i.connector.name,error:i.error}));
     persist();if(!locked)render();
     if(connect){const ids=new Set((res.accounts||[]).filter(p=>!S.accounts.some(a=>a.pluggyId===p.id)).map(p=>p.id));S.of.ignore=(S.of.ignore||[]).filter(x=>!ids.has(x)||ofDupIds.has(x))}
