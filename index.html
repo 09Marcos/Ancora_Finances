@@ -219,6 +219,7 @@ dialog::backdrop{background:rgba(10,16,24,.45)}
 .fx:last-child{border-bottom:0}
 .fx-main{min-width:0}.fx-main b{display:block}.fx-main small{color:var(--ink-3);font-size:13px}
 .fx-v{white-space:nowrap}
+.fx-bk .bk{width:20px;height:20px;font-size:9px;border-radius:6px;margin-right:6px;vertical-align:-4px}
 .fx-act{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px}
 .fx-st{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;background:var(--surface-2);color:var(--ink-2)}
 .fx-st.ok{background:var(--good-soft);color:var(--in)}.fx-st.bad{background:var(--bad-soft);color:var(--out)}.fx-st.warn{background:var(--warn-soft);color:var(--warn)}.fx-st.skip{opacity:.7}
@@ -1152,24 +1153,91 @@ function fxRow(x,r){
     <b class="num fx-v">${money(x.exp)}</b>
     <div class="fx-act">${acts}<button class="btn small" data-fxedit="${f.id}">Editar</button></div></div>`;
 }
+/* ---------- Faturas dos cartões dentro de Contas fixas ---------- */
+function billPayCands(a,m,bill,used){
+  const due=bill&&bill.due?Date.parse(bill.due+'T12:00:00'):Date.parse(m+'-15T12:00:00');
+  const lo=due-22*864e5,hi=due+12*864e5;
+  const out=[];
+  for(const t of S.tx){
+    if(used&&used.has(t.id))continue;
+    const d=Date.parse(t.date+'T12:00:00');if(d<lo||d>hi)continue;
+    let sc=0,same=false;
+    if(t.acc===a.id){if(!(t.amt>0&&(t.cat==='fatura'||/pagamento|pagto|pgto/.test(norm(t.desc)))))continue;sc=3}
+    else{const acc=S.accounts.find(x=>x.id===t.acc);if(!acc||acc.type==='cartao'||t.amt>=0||t.cat!=='fatura')continue;sc=1;
+      const named=a.bank&&detectBank({fileName:t.desc})===a.bank;same=!!(a.bank&&(acc.bank===a.bank||named));if(same)sc+=2}
+    const v=Math.abs(t.amt);
+    if(bill&&bill.amount>0){const r=Math.abs(v-bill.amount)/bill.amount;if(r<=0.03)sc+=3;else if(r<=0.15)sc+=1;else if(t.acc!==a.id&&!same)continue}
+    out.push({t,sc});
+  }
+  return out.sort((x,y)=>y.sc-x.sc||Math.abs(Math.abs(x.t.amt)-(bill?bill.amount:0))-Math.abs(Math.abs(y.t.amt)-(bill?bill.amount:0)));
+}
+function cardBills(m){
+  const cur=monthOf(todayISO()),today=todayISO();
+  const cards=S.accounts.filter(a=>a.type==='cartao');
+  const used=new Set(),list=[];
+  const withBill=cards.map(a=>({a,bill:a.bills&&a.bills[m]})).sort((x,y)=>((y.bill&&y.bill.amount)||0)-((x.bill&&x.bill.amount)||0));
+  for(const {a,bill} of withBill){
+    const man=a.billPaid&&a.billPaid[m];
+    const c=billPayCands(a,m,bill,used);const pay=c.length?c[0].t:null;
+    if(pay)used.add(pay.id);
+    let amount=bill?bill.amount:pay?Math.abs(pay.amt):(!a.pluggyId&&m===cur?Math.max(0,-accBalance(a)):0);
+    if(!bill&&!pay&&!(amount>0))continue;
+    const due=bill&&bill.due||null;
+    let state;
+    if(man==='paid')state='paga';
+    else if(amount<=0.009)state='zerada';
+    else if(pay){state=Math.abs(pay.amt)>=amount*0.95?'paga':'parcial'}
+    else if(due&&due<today)state='vencida';
+    else if(due){const dd=Math.round((Date.parse(due)-Date.parse(today))/864e5);state=dd<=3?'logo':'aberta'}
+    else state=m<cur?'sem':'aberta';
+    list.push({a,amount,due,pay,state,man});
+  }
+  return list.sort((x,y)=>(x.due||'9')<(y.due||'9')?-1:1);
+}
+function billRow(b){
+  const dm=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}`:'';
+  const map={paga:['ok','✓ Paga'],zerada:['ok','✓ Sem valor a pagar'],parcial:['warn','Paga em parte'],vencida:['bad','Vencida'],logo:['warn',''],aberta:['wait','A pagar'],sem:['bad','Sem pagamento']};
+  let [cls,lab]=map[b.state]||['wait','A pagar'];
+  if(b.state==='logo'){const dd=Math.round((Date.parse(b.due)-Date.parse(todayISO()))/864e5);lab=dd===0?'Vence hoje':`Vence em ${dd} dia${dd>1?'s':''}`}
+  const det=[];
+  if(b.due)det.push(`vence ${dm(b.due)}`);
+  if(b.pay)det.push(`${b.state==='parcial'?'pago':'paga'} em ${dm(b.pay.date)}: ${money(Math.abs(b.pay.amt))}${b.pay.acc!==b.a.id?' · '+esc((S.accounts.find(x=>x.id===b.pay.acc)||{}).name||''):''}`);
+  else if(b.man==='paid')det.push('marcada à mão');
+  if(!b.a.pluggyId)det.push('valor informado no app');
+  const acts=b.man==='paid'?`<button class="btn small" data-bundo="${b.a.id}">Desfazer</button>`:(b.state==='paga'||b.state==='zerada')?'':`<button class="btn small" data-bpaid="${b.a.id}">Marcar como paga</button>`;
+  return `<div class="fx"><span class="fx-st ${cls}">${lab}</span>
+    <div class="fx-main"><b><span class="fx-bk">${badge(bankKey(b.a))}</span>Fatura ${esc(b.a.name)}</b><small>${det.join(' · ')}</small></div>
+    <b class="num fx-v">${money(b.amount)}</b>${acts?`<div class="fx-act">${acts}</div>`:''}</div>`;
+}
+function snapBill(a,p){
+  const due=p.credit&&p.credit.dueDate?String(p.credit.dueDate).slice(0,10):null;if(!due)return;
+  const m=due.slice(0,7),v=round2(Math.abs(Number(p.balance)||0));
+  a.bills=a.bills||{};const prev=a.bills[m];
+  if(prev&&v<prev.amount*0.6&&billPayCands(a,m,prev,null).length)return;
+  a.bills[m]={amount:v,due,at:new Date().toISOString()};
+  const ks=Object.keys(a.bills).sort();while(ks.length>14)delete a.bills[ks.shift()];
+}
 function fixasHTML(){
   const m=view.month;
   const head=`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="margin:0">Contas fixas de ${monthLabel(m).toLowerCase()}</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" id="fxNew">Adicionar conta fixa</button></div></div>`;
-  if(!fxList().length)return head+`<section class="panel"><h3>Cadastre o que você paga e recebe todo mês</h3><p class="muted" style="max-width:62ch">Aluguel, luz, água, celular, convênio, salário. O Âncora avisa o que já foi pago, o que vence nos próximos dias e quanto sobra depois das contas fixas. Os pagamentos são reconhecidos sozinhos pelos lançamentos.</p></section>`;
+  const bills=cardBills(m);
+  if(!fxList().length&&!bills.length)return head+`<section class="panel"><h3>Cadastre o que você paga e recebe todo mês</h3><p class="muted" style="max-width:62ch">Aluguel, luz, água, celular, convênio, salário. O Âncora avisa o que já foi pago, o que vence nos próximos dias e quanto sobra depois das contas fixas. Os pagamentos são reconhecidos sozinhos pelos lançamentos.</p></section>`;
   const {items,res}=fxStatus(m);
   const out=items.filter(x=>x.f.kind!=='entrada'),inn=items.filter(x=>x.f.kind==='entrada');
   const sum=a=>a.reduce((s,x)=>s+x.exp,0);
   const act=a=>a.filter(x=>res[x.f.id].state!=='skip');
   const paid=a=>a.filter(x=>res[x.f.id].state==='paga');
-  const tOut=sum(act(out)),tIn=sum(act(inn)),pOut=sum(paid(out));
+  const bOut=bills.reduce((s,b)=>s+b.amount,0),bPaid=bills.filter(b=>b.state==='paga'||b.state==='zerada'),bPaidV=bills.reduce((s,b)=>s+(b.state==='paga'||b.state==='zerada'?b.amount:b.state==='parcial'?Math.abs(b.pay.amt):0),0);
+  const tOut=sum(act(out))+bOut,tIn=sum(act(inn)),pOut=sum(paid(out))+bPaidV;
   const off=fxList().filter(f=>!items.some(x=>x.f===f));
   const byDay=(a,b)=>(a.f.day||99)-(b.f.day||99)||b.exp-a.exp;
   return head+`<div class="summary num fx-sum">
     <div><span>Contas fixas do mês</span><b>${money(tOut)}</b></div>
-    <div><span>Já pagas</span><b style="color:var(--in)">${money(pOut)} <small class="muted">(${paid(out).length} de ${act(out).length})</small></b></div>
+    <div><span>Já pagas</span><b style="color:var(--in)">${money(pOut)} <small class="muted">(${paid(out).length+bPaid.length} de ${act(out).length+bills.length})</small></b></div>
     <div><span>Falta pagar</span><b style="color:${tOut-pOut>0?'var(--out)':'inherit'}">${money(Math.max(0,tOut-pOut))}</b></div>
     ${inn.length?`<div><span>Entradas fixas previstas</span><b>${money(tIn)}</b></div><div><span>Sobra depois das contas fixas</span><b style="color:${tIn-tOut<0?'var(--out)':'var(--in)'}">${money(tIn-tOut)}</b></div>`:''}
   </div>
+  ${bills.length?`<section class="panel" style="margin-top:14px"><h3>Faturas dos cartões</h3>${bills.map(billRow).join('')}<p class="muted" style="font-size:12px;margin:8px 0 0">Valor e vencimento vêm do banco. A fatura é marcada como paga quando o pagamento aparece nos lançamentos.</p></section>`:''}
   ${out.length?`<section class="panel" style="margin-top:14px"><h3>Saídas</h3>${[...out].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
   ${inn.length?`<section class="panel" style="margin-top:14px"><h3>Entradas</h3>${[...inn].sort(byDay).map(x=>fxRow(x,res[x.f.id])).join('')}</section>`:''}
   ${off.length?`<section class="panel" style="margin-top:14px"><h3>Fora deste mês</h3><div class="list">${off.map(f=>`<div class="li"><div class="l"><span>${esc(f.name)}</span><span class="muted">${fxRangeLabel(f)||'sem valor neste mês'}</span></div><button class="btn small" data-fxedit="${f.id}">Editar</button></div>`).join('')}</div></section>`:''}
@@ -1180,6 +1248,8 @@ function bindFixas(){
   const m=view.month,get=id=>fxList().find(f=>f.id===id);
   document.querySelectorAll('[data-fxedit]').forEach(b=>b.onclick=()=>openFxDialog(get(b.dataset.fxedit)));
   document.querySelectorAll('[data-fxpay]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxpay);(f.paid||(f.paid={}))[m]='manual';persist();render();toast(`${f.name}: marcada como ${f.kind==='entrada'?'recebida':'paga'}`)});
+  document.querySelectorAll('[data-bpaid]').forEach(b=>b.onclick=()=>{const a=S.accounts.find(x=>x.id===b.dataset.bpaid);(a.billPaid||(a.billPaid={}))[m]='paid';persist();render();toast('Fatura marcada como paga')});
+  document.querySelectorAll('[data-bundo]').forEach(b=>b.onclick=()=>{const a=S.accounts.find(x=>x.id===b.dataset.bundo);if(a.billPaid)delete a.billPaid[m];persist();render()});
   document.querySelectorAll('[data-fxpick]').forEach(b=>b.onclick=()=>openFxPick(get(b.dataset.fxpick),m));
   document.querySelectorAll('[data-fxskip]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxskip);(f.paid||(f.paid={}))[m]='skip';persist();render()});
   document.querySelectorAll('[data-fxundo]').forEach(b=>b.onclick=()=>{const f=get(b.dataset.fxundo);if(f.paid)delete f.paid[m];persist();render()});
@@ -2139,7 +2209,7 @@ function ofApply(res){
     const v=Number(p.balance);if(!isFinite(v))continue;
     const it=(res.items||[]).find(i=>i.id===p.itemId)||{};
     a.anchorAmt=round2(ofIsCard(p)?-Math.abs(v):v);a.anchorDate=todayISO();a.anchorAt=now;
-    a.ofAt=it.lastUpdatedAt||now;if(p.credit)a.ofCredit=p.credit;n++;
+    a.ofAt=it.lastUpdatedAt||now;if(p.credit)a.ofCredit=p.credit;if(ofIsCard(p))snapBill(a,p);n++;
   }
   return n;
 }
