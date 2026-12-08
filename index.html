@@ -2182,7 +2182,7 @@ async function ofConnectBank(updateItemId){
         const id=data&&data.item&&data.item.id;
         if(id){S.of.items=S.of.items||[];if(!S.of.items.includes(id))S.of.items.push(id);persist()}
         toast(updateItemId?'Autorização renovada':'Banco conectado. Buscando os saldos…');
-        setTimeout(()=>syncBalances({manual:true,connect:true}),600);
+        setTimeout(()=>syncBalances({manual:true,connect:true,newItem:id||null}),600);
       },
       onError:(e)=>{const m=(e&&e.message)||'';if(m)toast('A Pluggy informou: '+m.slice(0,120))}};
     if(updateItemId)cfg.updateItem=updateItemId;
@@ -2278,9 +2278,9 @@ function ofDataAge(){
   return ts.length?Date.now()-Math.min(...ts):Infinity;
 }
 let ofRecheck=null,ofQueued=null;
-async function syncBalances({manual=false,refresh=false,pull=false,connect=false}={}){
+async function syncBalances({manual=false,refresh=false,pull=false,connect=false,newItem=null}={}){
   if(!ofOn())return;
-  if(ofBusy){if(manual||connect||refresh)ofQueued={manual,refresh,pull,connect};return}
+  if(ofBusy){if(manual||connect||refresh)ofQueued={manual,refresh,pull,connect,newItem};return}
   const sinceAsk=S.of.lastRefresh?Date.now()-Date.parse(S.of.lastRefresh):Infinity;
   if(!refresh&&((pull&&ofDataAge()>60*60*1000&&sinceAsk>10*60*1000)||(ofDataAge()>4*60*60*1000&&sinceAsk>2*60*60*1000)))refresh=true;
   if(refresh)S.of.lastRefresh=new Date().toISOString();
@@ -2298,9 +2298,10 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
     if(relinked&&!ofQueued)ofQueued={manual:false,refresh:false,pull:false,connect:false};
     S.of.status=(res.items||[]).map(i=>({id:i.id,status:i.status,at:i.lastUpdatedAt,name:i.connector&&i.connector.name,error:i.error}));
     persist();if(!locked)render();
-    if(connect){const ids=new Set((res.accounts||[]).filter(p=>!S.accounts.some(a=>a.pluggyId===p.id)).map(p=>p.id));S.of.ignore=(S.of.ignore||[]).filter(x=>!ids.has(x)||ofDupIds.has(x))}
+    const fromNew=newItem&&(res.accounts||[]).some(p=>p.itemId===newItem);
+    if(connect){const ids=new Set((res.accounts||[]).filter(p=>(!fromNew||p.itemId===newItem)&&!S.accounts.some(a=>a.pluggyId===p.id)).map(p=>p.id));S.of.ignore=(S.of.ignore||[]).filter(x=>!ids.has(x)||ofDupIds.has(x))}
     const ign=new Set(S.of.ignore||[]);
-    const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
+    const unmapped=(res.accounts||[]).filter(p=>(!fromNew||p.itemId===newItem)&&!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
     const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
     if(unmapped.length&&ofUniq(res,unmapped).length&&(manual||connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
     else if(unmapped.length&&ofUniq(res,unmapped).length&&!manual&&!S.of.mapAsked)toast('Há contas novas do banco para ligar: Bancos → Gerenciar conexões');
