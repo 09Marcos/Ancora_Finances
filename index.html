@@ -2429,9 +2429,9 @@ async function openOfDialog(){
 }
 function ofHeroLine(){
   if(!ofOn())return'';
-  const ts=(S.of.status||[]).map(x=>x.at).filter(Boolean).sort();
+  const ts=S.accounts.filter(a=>a.pluggyId&&a.ofAt).map(a=>a.ofAt).sort();
   const old=ts[0];
-  return `<div class="of-line"><span>${old?`Dados dos bancos: ${relTime(old)}`:S.of.lastSync?`Verificado ${relTime(S.of.lastSync)}`:'Saldos do banco ainda não atualizados'}</span><button class="lock-link of-btn" id="ofSync">Atualizar saldos</button></div>`;
+  return `<div class="of-line"><span>${old?`Saldo do banco de ${relTime(old)}`:'Saldos do banco ainda não atualizados'} · puxe a tela para baixo para buscar o de agora</span></div>`;
 }
 function ofMaybeAuto(){
   if(!ofOn()||locked)return;
@@ -2739,12 +2739,18 @@ async function refreshData(){
   if(ptrBusy||locked)return;ptrBusy=true;
   const el=$('#ptr');el.classList.add('spin');el.style.transform='translate(-50%,12px)';
   try{
-    const jobs=[];
-    if(typeof ofOn==='function'&&ofOn())jobs.push(syncBalances({pull:true,ask:true}));
+    const jobs=[];let fresh=false;
+    if(typeof ofOn==='function'&&ofOn()){
+      const ages=S.accounts.filter(a=>a.pluggyId&&a.ofAt).map(a=>Date.now()-Date.parse(a.ofAt)).filter(isFinite);
+      const newest=ages.length?Math.min(...ages):Infinity;
+      // puxou a tela: vai direto à Pluggy buscar o saldo de agora (salvo se acabou de buscar)
+      if(FB.user&&(S.of.items||[]).length&&S.accounts.some(a=>a.pluggyId)&&newest>2*60*1000){fresh=true;ofConnectBank(null,{fresh:true})}
+      else jobs.push(syncBalances({pull:true}));
+    }
     if(FB.user&&S.inbox)jobs.push(processInbox());
     if(store.timer){clearTimeout(store.timer);jobs.push(flush())}
     await Promise.race([Promise.allSettled(jobs),new Promise(r=>setTimeout(r,12000))]);
-    render();const asked=S.of&&S.of.lastRefresh&&Date.now()-Date.parse(S.of.lastRefresh)<15000;toast(asked?'Pedimos dados novos aos bancos. Os saldos se atualizam em alguns minutos.':(ofOn&&ofOn()?'Saldos e lançamentos atualizados':'Atualizado'));
+    render();const asked=S.of&&S.of.lastRefresh&&Date.now()-Date.parse(S.of.lastRefresh)<15000;if(!fresh)toast(asked?'Pedimos dados novos aos bancos. Os saldos se atualizam em alguns minutos.':(ofOn&&ofOn()?'Saldos e lançamentos atualizados':'Atualizado'));
   }finally{ptrBusy=false;el.classList.remove('spin');el.style.transform='';el.style.opacity=''}
 }
 (()=>{
