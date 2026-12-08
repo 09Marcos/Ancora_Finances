@@ -774,7 +774,7 @@ function staleHTML(){
 }
 function bindResumo(){
   const rm=$('#rmDemo');if(rm)rm.onclick=removeDemo;
-  const os=$('#ofSync');if(os)os.onclick=()=>syncBalances({manual:true,refresh:true});
+  const os=$('#ofSync');if(os)os.onclick=()=>syncBalances({manual:true,refresh:true,ask:true});
   document.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>openBalDialog(b.dataset.adj));
   const ab=$('#adjBal');if(ab)ab.onclick=()=>openBalDialog();
   const si=$('#staleImp');if(si)si.onclick=pickFile;
@@ -880,7 +880,7 @@ function bindContas(){
   const cb=$('#connBank');if(cb)cb.onclick=()=>(S.of&&S.of.url)?ofConnectBank():openOfDialog();
   document.querySelectorAll('[data-ren]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.ren);const n=await askText('Renomear conta','Nome da conta',a.name,'Salvar nome');if(n&&n.trim()){a.name=n.trim();persist();render()}});
   document.querySelectorAll('[data-delacc]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.delacc);const n=S.tx.filter(t=>t.acc===a.id).length;
-    if(await askConfirm('Excluir conta',`"${a.name}" e seus ${n} lançamentos serão excluídos.`,'Excluir conta',true)){const pid=a.pluggyId||a.pluggyOff;if(pid&&S.of){S.of.ignore=(S.of.ignore||[]).filter(x=>x!==pid);S.of.mapAsked=false}S.accounts=S.accounts.filter(x=>x!==a);S.tx=S.tx.filter(t=>t.acc!==a.id);persist();render();toast(pid?'Conta excluída. Para trazê-la de novo: Bancos → Conectar banco':'Conta excluída')}});
+    if(await askConfirm('Excluir conta',`"${a.name}" e seus ${n} lançamentos serão excluídos.`,'Excluir conta',true)){const pid=a.pluggyId||a.pluggyOff;if(pid&&S.of){S.of.ignore=(S.of.ignore||[]).filter(x=>x!==pid)}S.accounts=S.accounts.filter(x=>x!==a);S.tx=S.tx.filter(t=>t.acc!==a.id);persist();render();toast(pid?'Conta excluída. Para trazê-la de novo: Bancos → Gerenciar conexões → Ligar contas de novo':'Conta excluída')}});
 }
 
 /* ---------- Bancos ---------- */
@@ -2168,7 +2168,7 @@ function ofGuessBank(p,res){
   return linked?linked.bank:'';
 }
 let ofConnBusy=false;
-async function ofConnectBank(updateItemId){
+async function ofConnectBank(updateItemId,{fresh=false}={}){
   if(!FB.user)return;
   if(!S.of||!S.of.url){toast('Primeiro informe o endereço do intermediário');return openOfDialog()}
   if(ofConnBusy)return;ofConnBusy=true;
@@ -2181,8 +2181,8 @@ async function ofConnectBank(updateItemId){
       onSuccess:async(data)=>{
         const id=data&&data.item&&data.item.id;
         if(id){S.of.items=S.of.items||[];if(!S.of.items.includes(id))S.of.items.push(id);persist()}
-        toast(updateItemId?'Autorização renovada':'Banco conectado. Buscando os saldos…');
-        setTimeout(()=>syncBalances({manual:true,connect:true,newItem:id||null}),600);
+        toast(updateItemId?'Autorização renovada':fresh?'Buscando o saldo de agora…':'Banco conectado. Buscando os saldos…');
+        setTimeout(()=>syncBalances({manual:true,connect:!fresh,fresh,newItem:id||null}),600);
       },
       onError:(e)=>{const m=(e&&e.message)||'';if(m)toast('A Pluggy informou: '+m.slice(0,120))}};
     if(updateItemId)cfg.updateItem=updateItemId;
@@ -2208,7 +2208,7 @@ function ofPreferFresh(res){
   // conexões sem nenhuma conta ligada e só com cópias antigas deixam de ser consultadas
   const used=new Set(S.accounts.map(a=>a.pluggyId).filter(Boolean));
   const itemsUsed=new Set((res.accounts||[]).filter(p=>used.has(p.id)).map(p=>p.itemId));
-  const stale=(S.of.items||[]).filter(id=>!itemsUsed.has(id)&&(res.accounts||[]).filter(p=>p.itemId===id).every(p=>{const b=best[key(p)];return b&&b.id!==p.id&&used.has(b.id)})&&(res.accounts||[]).some(p=>p.itemId===id));
+  const stale=(S.of.items||[]).filter(id=>!itemsUsed.has(id)&&(res.accounts||[]).filter(p=>p.itemId===id).every(p=>{const b=best[key(p)];return b&&b.id!==p.id&&b.itemId!==id})&&(res.accounts||[]).some(p=>p.itemId===id));
   if(stale.length){S.of.oldItems=[...new Set([...(S.of.oldItems||[]),...stale])];S.of.items=S.of.items.filter(id=>!stale.includes(id))}
   return n;
 }
@@ -2278,9 +2278,9 @@ function ofDataAge(){
   return ts.length?Date.now()-Math.min(...ts):Infinity;
 }
 let ofRecheck=null,ofQueued=null;
-async function syncBalances({manual=false,refresh=false,pull=false,connect=false,newItem=null}={}){
+async function syncBalances({manual=false,refresh=false,pull=false,connect=false,newItem=null,fresh=false,ask=false}={}){
   if(!ofOn())return;
-  if(ofBusy){if(manual||connect||refresh)ofQueued={manual,refresh,pull,connect,newItem};return}
+  if(ofBusy){if(manual||connect||refresh)ofQueued={manual,refresh,pull,connect,newItem,fresh,ask};return}
   const sinceAsk=S.of.lastRefresh?Date.now()-Date.parse(S.of.lastRefresh):Infinity;
   if(!refresh&&((pull&&ofDataAge()>60*60*1000&&sinceAsk>10*60*1000)||(ofDataAge()>4*60*60*1000&&sinceAsk>2*60*60*1000)))refresh=true;
   if(refresh)S.of.lastRefresh=new Date().toISOString();
@@ -2301,15 +2301,25 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
     const fromNew=newItem&&(res.accounts||[]).some(p=>p.itemId===newItem);
     if(connect){const ids=new Set((res.accounts||[]).filter(p=>(!fromNew||p.itemId===newItem)&&!S.accounts.some(a=>a.pluggyId===p.id)).map(p=>p.id));S.of.ignore=(S.of.ignore||[]).filter(x=>!ids.has(x)||ofDupIds.has(x))}
     const ign=new Set(S.of.ignore||[]);
-    const unmapped=(res.accounts||[]).filter(p=>(!fromNew||p.itemId===newItem)&&!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
+    const ignK=new Set(S.of.ignoreKeys||[]);
+    const unmapped=(res.accounts||[]).filter(p=>(!fromNew||p.itemId===newItem)&&!ign.has(p.id)&&!ignK.has(ofKey(p))&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
     const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
-    if(unmapped.length&&ofUniq(res,unmapped).length&&(manual||connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
-    else if(unmapped.length&&ofUniq(res,unmapped).length&&!manual&&!S.of.mapAsked)toast('Há contas novas do banco para ligar: Bancos → Gerenciar conexões');
+    if(!fresh&&unmapped.length&&ofUniq(res,unmapped).length&&(connect||!S.of.mapAsked))await openOfMapDialog(res,unmapped);
     else if(manual)toast(n?`${n} saldo${n>1?'s':''} atualizado${n>1?'s':''} pelo banco`:'Nenhuma conta ligada ainda');
     if(stale.length&&(manual||!S.of.staleToast||Date.now()-S.of.staleToast>6*3600e3)){S.of.staleToast=Date.now();toast('A autorização de algum banco precisa ser renovada: Bancos → Gerenciar conexões')}
     const errs=[...new Set((res.errors||[]).map(e=>String(e.message||'')).filter(m=>m&&!/^Lançamentos:/.test(m)))];
     const txErr=res.txError||((res.errors||[]).find(e=>/^Lançamentos:/.test(e.message||''))||{}).message;
     if(!wantTx){}else if(txErr){S.of.txError=String(txErr).slice(0,300);console.warn('Lançamentos:',txErr);if(manual)toast('Saldos ok. Os lançamentos do banco não vieram desta vez.')}else if(res.transactions)S.of.txError=null;
+    if((S.of.oldItems||[]).length)ofCall('/delete-items',{itemIds:S.of.oldItems}).then(r=>{const d=new Set(r.deleted||[]);if(d.size){S.of.oldItems=(S.of.oldItems||[]).filter(x=>!d.has(x));S.of.items=(S.of.items||[]).filter(x=>!d.has(x));persist()}}).catch(()=>{});
+    if(ask&&!errs.length){
+      const ages=S.accounts.filter(a=>a.pluggyId&&a.ofAt).map(a=>Date.now()-Date.parse(a.ofAt)).filter(isFinite);
+      const age=ages.length?Math.max(...ages):0;
+      if(age>30*60*1000){
+        const old=S.accounts.filter(a=>a.pluggyId&&a.ofAt).sort((x,y)=>x.ofAt<y.ofAt?-1:1)[0];
+        const go=await askConfirm('Buscar o saldo de agora?',`O Meu Pluggy enviou o último saldo ${relTime(old.ofAt)}. Ele só manda um saldo novo quando você confirma na janela da Pluggy (leva poucos segundos). As contas continuam ligadas; não precisa excluir nada.`,'Buscar saldo de agora');
+        if(go)setTimeout(()=>ofConnectBank(null,{fresh:true}),50);
+      }
+    }
     if(manual&&errs.length)await infoDlg('Algumas conexões falharam',`<p>${errs.map(esc).join('<br>')}</p>`);
   }catch(e){if(manual)await infoDlg('Não foi possível atualizar os saldos',`<p>${esc(e.message)}</p>`);else console.warn(e)}
   finally{ofBusy=false;const b=$('#ofSync');if(b){b.disabled=false;b.textContent='Atualizar saldos'}if(ofQueued){const q=ofQueued;ofQueued=null;setTimeout(()=>syncBalances(q),300)}}
@@ -2358,7 +2368,7 @@ function openOfMapDialog(res,list){const all=list;list=ofUniq(res,list);return n
       if(new Set(used).size!==used.length){$('#ofErr').textContent='Duas contas do banco foram ligadas à mesma conta do Âncora.';return}
       for(const x of picks){
         if(!w[x.card?'cartao':'conta'])continue;
-        if(x.sel==='skip'){const ig=S.of.ignore||(S.of.ignore=[]);const kk=ofKey(x.p);for(const q of all)if(ofKey(q)===kk&&!ig.includes(q.id))ig.push(q.id);continue}
+        if(x.sel==='skip'){const ig=S.of.ignore||(S.of.ignore=[]);const kk=ofKey(x.p);const ik=S.of.ignoreKeys||(S.of.ignoreKeys=[]);if(!ik.includes(kk))ik.push(kk);for(const q of all)if(ofKey(q)===kk&&!ig.includes(q.id))ig.push(q.id);continue}
         let a;
         if(x.sel==='new'){
           const bn=BANK[x.bk]?BANK[x.bk].n:(x.p.marketingName||x.p.name||'Banco');
@@ -2413,7 +2423,7 @@ async function openOfDialog(){
       persist();closeDlg();toast('Intermediário conectado');await syncBalances({manual:true});
     };
     const off=$('#ofOff');if(off)off.onclick=async()=>{if(await askConfirm('Desativar saldos automáticos','Os saldos deixam de ser atualizados pelo banco. As contas e os lançamentos continuam.','Desativar',true)){S.of=null;S.accounts.forEach(a=>{delete a.pluggyId});persist();render();toast('Saldos automáticos desativados')}else openOfDialog()};
-    const mp=$('#ofMap');if(mp)mp.onclick=async()=>{S.of.ignore=[];S.of.mapAsked=false;persist();closeDlg();await syncBalances({manual:true})};
+    const mp=$('#ofMap');if(mp)mp.onclick=async()=>{S.of.ignore=[];S.of.ignoreKeys=[];S.of.mapAsked=false;persist();closeDlg();await syncBalances({manual:true})};
     const rf=$('#ofRef');if(rf)rf.onclick=async()=>{closeDlg();await syncBalances({manual:true,refresh:true});toast('Pedido enviado. O banco pode levar alguns minutos; toque em Atualizar saldos daqui a pouco.')};
     dlg.querySelectorAll('[data-ofun]').forEach(b=>b.onclick=()=>{const a=S.accounts.find(x=>x.id===b.dataset.ofun);if(a){(S.of.ignore||(S.of.ignore=[])).push(a.pluggyId);delete a.pluggyId;persist();render()}openOfDialog()});
   });
