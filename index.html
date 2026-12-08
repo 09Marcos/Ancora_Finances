@@ -555,7 +555,7 @@ function accBalance(a,upto){
   let sum=a.anchorDate?a.anchorAmt:(a.initial||0);
   for(const t of S.tx){if(t.acc!==a.id)continue;
     if(a.anchorDate){
-      if(!upto){if(t.date>a.anchorDate||(a.anchorAt&&t.at&&t.date===a.anchorDate&&t.at>a.anchorAt))sum+=t.amt}
+      if(!upto){if(t.pid&&a.pluggyId)continue;if(t.date>a.anchorDate||(a.anchorAt&&t.at&&t.date===a.anchorDate&&t.at>a.anchorAt))sum+=t.amt}
       else{if(t.date>a.anchorDate&&t.date<=upto)sum+=t.amt;else if(t.date<=a.anchorDate&&t.date>upto)sum-=t.amt}
     } else if(!upto||t.date<=upto) sum+=t.amt;
   }
@@ -774,7 +774,7 @@ function staleHTML(){
 }
 function bindResumo(){
   const rm=$('#rmDemo');if(rm)rm.onclick=removeDemo;
-  const os=$('#ofSync');if(os)os.onclick=()=>syncBalances({manual:true,pull:true});
+  const os=$('#ofSync');if(os)os.onclick=()=>syncBalances({manual:true,refresh:true});
   document.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>openBalDialog(b.dataset.adj));
   const ab=$('#adjBal');if(ab)ab.onclick=()=>openBalDialog();
   const si=$('#staleImp');if(si)si.onclick=pickFile;
@@ -880,7 +880,7 @@ function bindContas(){
   const cb=$('#connBank');if(cb)cb.onclick=()=>(S.of&&S.of.url)?ofConnectBank():openOfDialog();
   document.querySelectorAll('[data-ren]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.ren);const n=await askText('Renomear conta','Nome da conta',a.name,'Salvar nome');if(n&&n.trim()){a.name=n.trim();persist();render()}});
   document.querySelectorAll('[data-delacc]').forEach(b=>b.onclick=async()=>{const a=S.accounts.find(x=>x.id===b.dataset.delacc);const n=S.tx.filter(t=>t.acc===a.id).length;
-    if(await askConfirm('Excluir conta',`"${a.name}" e seus ${n} lançamentos serão excluídos.`,'Excluir conta',true)){S.accounts=S.accounts.filter(x=>x!==a);S.tx=S.tx.filter(t=>t.acc!==a.id);persist();render();toast('Conta excluída')}});
+    if(await askConfirm('Excluir conta',`"${a.name}" e seus ${n} lançamentos serão excluídos.`,'Excluir conta',true)){const pid=a.pluggyId||a.pluggyOff;if(pid&&S.of){S.of.ignore=(S.of.ignore||[]).filter(x=>x!==pid);S.of.mapAsked=false}S.accounts=S.accounts.filter(x=>x!==a);S.tx=S.tx.filter(t=>t.acc!==a.id);persist();render();toast(pid?'Conta excluída. Para trazê-la de novo: Bancos → Conectar banco':'Conta excluída')}});
 }
 
 /* ---------- Bancos ---------- */
@@ -2191,17 +2191,20 @@ async function ofConnectBank(updateItemId){
   }catch(e){await infoDlg('Não foi possível abrir a conexão',`<p>${esc(e.message||'Tente de novo.')}</p><p class="muted" style="font-size:13px">Se aparecer "não encontrado" ou erro 404, o código do intermediário no Cloudflare precisa ser atualizado com a versão nova.</p>`)}
   finally{ofConnBusy=false}
 }
+let ofDupIds=new Set();
 function ofDedupe(res){
+  ofDupIds=new Set();
   const ign=new Set(S.of.ignore||[]);const ids=new Set((res.accounts||[]).map(p=>p.id));
   const key=p=>(p.type||'')+'|'+String(p.number||'').replace(/\D/g,'').slice(-6);
   const known=[];
   for(const a of S.accounts){if(!a.pluggyId)continue;const p=(res.accounts||[]).find(x=>x.id===a.pluggyId);const k=p?key(p):a.ofKey;if(k&&!/\|$/.test(k))known.push({a,k,present:!!p})}
   let changed=false;
   for(const p of res.accounts||[]){
-    if(ign.has(p.id)||S.accounts.some(a=>a.pluggyId===p.id))continue;
+    if(S.accounts.some(a=>a.pluggyId===p.id))continue;
     const k=key(p);if(/\|$/.test(k))continue;
     const m=known.find(x=>x.k===k);if(!m)continue;
-    if(!m.present){m.a.pluggyId=p.id;m.present=true}else{(S.of.ignore||(S.of.ignore=[])).push(p.id)}
+    if(ign.has(p.id)){if(m.present)ofDupIds.add(p.id);continue}
+    if(!m.present){m.a.pluggyId=p.id;m.present=true}else{ofDupIds.add(p.id);if(!ign.has(p.id))(S.of.ignore||(S.of.ignore=[])).push(p.id)}
     changed=true;
   }
   for(const a of S.accounts){if(!a.pluggyId)continue;const p=(res.accounts||[]).find(x=>x.id===a.pluggyId);if(p){const k=key(p);if(a.ofKey!==k){a.ofKey=k;changed=true}}}
@@ -2250,9 +2253,10 @@ function ofDataAge(){
   const ts=(S.of&&S.of.status||[]).map(x=>Date.parse(x.at||'')).filter(x=>isFinite(x));
   return ts.length?Date.now()-Math.min(...ts):Infinity;
 }
-let ofRecheck=null;
+let ofRecheck=null,ofQueued=null;
 async function syncBalances({manual=false,refresh=false,pull=false,connect=false}={}){
-  if(!ofOn()||ofBusy)return;
+  if(!ofOn())return;
+  if(ofBusy){if(manual||connect||refresh)ofQueued={manual,refresh,pull,connect};return}
   const sinceAsk=S.of.lastRefresh?Date.now()-Date.parse(S.of.lastRefresh):Infinity;
   if(!refresh&&((pull&&ofDataAge()>60*60*1000&&sinceAsk>10*60*1000)||(ofDataAge()>4*60*60*1000&&sinceAsk>2*60*60*1000)))refresh=true;
   if(refresh)S.of.lastRefresh=new Date().toISOString();
@@ -2267,6 +2271,7 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
     S.of.lastSync=new Date().toISOString();
     S.of.status=(res.items||[]).map(i=>({id:i.id,status:i.status,at:i.lastUpdatedAt,name:i.connector&&i.connector.name,error:i.error}));
     persist();if(!locked)render();
+    if(connect){const ids=new Set((res.accounts||[]).filter(p=>!S.accounts.some(a=>a.pluggyId===p.id)).map(p=>p.id));S.of.ignore=(S.of.ignore||[]).filter(x=>!ids.has(x)||ofDupIds.has(x))}
     const ign=new Set(S.of.ignore||[]);
     const unmapped=(res.accounts||[]).filter(p=>!ign.has(p.id)&&!S.accounts.some(a=>a.pluggyId===p.id||a.pluggyOff===p.id)&&(connect||ofWanted(p)));
     const stale=(res.items||[]).filter(i=>/LOGIN_ERROR|OUTDATED|WAITING_USER/.test(i.status||''));
@@ -2279,7 +2284,7 @@ async function syncBalances({manual=false,refresh=false,pull=false,connect=false
     if(txErr){S.of.txError=String(txErr).slice(0,300);console.warn('Lançamentos:',txErr);if(manual)toast('Saldos ok. Os lançamentos do banco não vieram desta vez.')}else if(res.transactions)S.of.txError=null;
     if(manual&&errs.length)await infoDlg('Algumas conexões falharam',`<p>${errs.map(esc).join('<br>')}</p>`);
   }catch(e){if(manual)await infoDlg('Não foi possível atualizar os saldos',`<p>${esc(e.message)}</p>`);else console.warn(e)}
-  finally{ofBusy=false;const b=$('#ofSync');if(b){b.disabled=false;b.textContent='Atualizar saldos'}}
+  finally{ofBusy=false;const b=$('#ofSync');if(b){b.disabled=false;b.textContent='Atualizar saldos'}if(ofQueued){const q=ofQueued;ofQueued=null;setTimeout(()=>syncBalances(q),300)}}
 }
 function openOfMapDialog(res,list){return new Promise(resolve=>{
   const picks=list.map(p=>{
